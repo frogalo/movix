@@ -1,6 +1,8 @@
 "use client";
 
 import { ImageWithLoader } from "@/components/common/ImageWithLoader";
+import { insetSurfaceClasses, cx } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 
 export type StreamingProvider = {
   provider_id: number;
@@ -13,38 +15,33 @@ interface MovieProvidersListProps {
   providers?: StreamingProvider[];
 }
 
+/** "Where to watch" block for the detail sidebar. */
 export function MovieProvidersList({ isLoading, providers }: MovieProvidersListProps) {
   return (
-    <div className="space-y-4 border-t border-white/10 pt-6">
-      <p className="text-label-sm uppercase tracking-[0.24em] text-zinc-500">
-        Available To Watch On
-      </p>
+    <section className={cx(insetSurfaceClasses, "px-4 py-4")}>
+      <h3 className="mb-3 text-[13px] font-medium text-zinc-400">Where to watch</h3>
       {isLoading ? (
-        <div className="flex gap-3">
-          {[1, 2, 3].map((index) => (
-            <div
-              key={index}
-              className="h-11 w-11 animate-pulse rounded-xl border border-white/10 bg-white/5"
-            />
+        <div className="flex gap-2.5">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-10 w-10 rounded-xl" />
           ))}
         </div>
       ) : providers?.length ? (
-        <div className="flex flex-wrap gap-3">
+        <ul className="flex flex-wrap gap-2.5">
           {providers.map((provider) => (
-            <ImageWithLoader
-              key={provider.provider_id}
-              src={`https://image.tmdb.org/t/p/w92${provider.logo_path}`}
-              alt={provider.provider_name}
-              title={provider.provider_name}
-              className="h-full w-full rounded-xl border border-white/10 bg-surface-container object-cover shadow-lg"
-              wrapperClassName="h-11 w-11 shrink-0"
-              loaderSize={20}
-            />
+            <li key={provider.provider_id} title={provider.provider_name}>
+              <ImageWithLoader
+                src={`https://image.tmdb.org/t/p/w92${provider.logo_path}`}
+                alt={provider.provider_name}
+                className="h-full w-full rounded-xl object-cover ring-1 ring-white/10"
+                wrapperClassName="h-10 w-10 shrink-0 rounded-xl"
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <p className="text-sm text-zinc-500">Not available on streaming.</p>
+        <p className="text-sm text-zinc-400">Not streaming in your region right now.</p>
       )}
-    </div>
+    </section>
   );
 }

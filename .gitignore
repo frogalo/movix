@@ -78,3 +78,7 @@ DESIGN.md
 *.db-wal
 
 aislop-scan.json
+
+# impeccable per-machine state
+.impeccable/config.local.json
+.impeccable/hook.cache.json

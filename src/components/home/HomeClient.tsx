@@ -1,5 +1,7 @@
 "use client";
 
+import { ButtonLink, EmptyState } from "@/components/ui";
+import { PosterGridSkeleton } from "@/components/ui/PosterCard";
 import { useEffect, useState, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -309,29 +311,23 @@ function HomeContent() {
         onToggleGames={toggleGames}
       />
       {isLoadingMore && showAll && (
-        <div className="flex justify-center pb-8">
-          <div className="w-8 h-8 rounded-full border-2 border-white/20 border-t-yellow-400 animate-spin"></div>
+        <div className="px-4 pb-10 md:px-10">
+          <PosterGridSkeleton count={6} />
         </div>
       )}
 
       {isGuestLimitReached && showAll && (
-        <div className="mx-4 md:mx-12 my-8 rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.06] to-black/60 p-6 md:p-10 text-center backdrop-blur-xl shadow-2xl">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-yellow-400/15 text-yellow-400 mb-3 border border-yellow-400/25 shadow-lg">
-            <span className="material-symbols-outlined text-2xl">lock_open</span>
-          </div>
-          <h3 className="text-lg md:text-xl font-bold text-white mb-2">Want to explore more?</h3>
-          <p className="text-xs md:text-sm text-zinc-400 max-w-md mx-auto mb-5">
-            You&apos;ve reached the preview limit. Sign in or create a free account to unlock unlimited browsing, track episodes, and save your watchlist.
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <a
-              href="/login"
-              className="inline-flex items-center gap-2 rounded-xl bg-yellow-400 px-6 py-2.5 text-xs font-bold text-black transition hover:bg-yellow-300 active:scale-95 shadow-[0_0_20px_rgba(250,204,21,0.3)]"
-            >
-              <span className="material-symbols-outlined text-[16px]">login</span>
-              Sign In / Register
-            </a>
-          </div>
+        <div className="px-4 pb-24 md:px-10">
+          <EmptyState
+            icon="lock_open"
+            title="Want to keep exploring?"
+            body="You've reached the preview limit. Sign in or create a free account to browse without limits, track episodes and keep a watchlist."
+            action={
+              <ButtonLink href="/login" variant="primary" icon="login">
+                Sign in or create account
+              </ButtonLink>
+            }
+          />
         </div>
       )}
       <MovieModal 
@@ -367,7 +363,15 @@ function HomeContent() {
 
 export function HomeClient() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense
+      fallback={
+        <main className="w-full md:ml-64 md:w-[calc(100%-16rem)]">
+          <div className="px-4 pt-24 md:px-10 md:pt-12">
+            <PosterGridSkeleton count={12} />
+          </div>
+        </main>
+      }
+    >
       <HomeContent />
     </Suspense>
   );

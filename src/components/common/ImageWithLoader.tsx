@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { Oval } from 'react-loader-spinner';
 
 interface ImageWithLoaderProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   loaderSize?: number;
@@ -13,6 +12,7 @@ export function ImageWithLoader({
   src, 
   alt, 
   className, 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for API compatibility
   loaderSize = 40, 
   wrapperClassName = "w-full h-full", 
   fallback,
@@ -40,31 +40,24 @@ export function ImageWithLoader({
   return (
     <div className={`relative flex items-center justify-center overflow-hidden ${wrapperClassName}`}>
       {!loaded && !error && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/40 backdrop-blur-sm z-10">
-          <Oval
-            visible={true}
-            height={loaderSize}
-            width={loaderSize}
-            color="#ffcc00"
-            secondaryColor="#27272a"
-            strokeWidth={3}
-            strokeWidthSecondary={3}
-            ariaLabel="oval-loading"
-          />
-        </div>
+        // Quiet shimmer instead of a spinner per image: a grid of posters
+        // should read as "content arriving", not as dozens of busy indicators.
+        <div aria-hidden className="absolute inset-0 z-10 bg-zinc-900 animate-pulse" />
       )}
       {error && fallback ? (
         fallback
       ) : error ? (
-        <div className="w-full h-full bg-zinc-800 flex items-center justify-center text-zinc-500 text-[10px] text-center p-2 leading-tight">
-          {alt || "Error"}
+        <div className="w-full h-full bg-zinc-900 flex items-center justify-center text-zinc-400 text-xs text-center p-2 leading-tight">
+          {alt || null}
         </div>
       ) : (
         <img
           ref={imgRef}
           src={src}
           alt={alt}
-          className={`${className || ''} transition-all duration-500 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+          loading="lazy"
+          decoding="async"
+          className={`${className || ''} transition-opacity duration-500 ${loaded ? 'opacity-100' : 'opacity-0'}`}
           onLoad={() => setLoaded(true)}
           onError={() => {
             setLoaded(true);

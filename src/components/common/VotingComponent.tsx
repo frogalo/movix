@@ -3,6 +3,9 @@
 import { useState, useRef, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { createPortal } from "react-dom";
+import { toast } from "@/lib/toast";
+import { buttonClasses } from "@/components/ui/Button";
+import { ScorePicker } from "@/components/ui/ScorePicker";
 
 const EMOTIONS = [
   { value: "love", emoji: "😍", label: "Love" },
@@ -92,6 +95,19 @@ export function VotingComponent({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Escape closes the picker first, before any dialog underneath reacts.
+  useEffect(() => {
+    if (!showDesktopPopover && !showDrawer) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setShowDesktopPopover(false);
+      setShowDrawer(false);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [showDesktopPopover, showDrawer]);
+
   const activeEmotion = EMOTIONS.find((e) => e.value === vote);
 
   // Trigger modal sheet for mobile, or popover inline for desktop
@@ -104,20 +120,27 @@ export function VotingComponent({
   };
 
   const clearAllRatings = () => {
+    const previousVote = vote;
+    const previousRating = rating;
     onVoteChange(null);
     onRatingChange(null);
+    toast("Removed your reaction and rating", "info", {
+      label: "Undo",
+      onClick: () => {
+        if (previousVote) onVoteChange(previousVote);
+        if (previousRating) onRatingChange(previousRating);
+      },
+    });
     setShowDrawer(false);
     setShowDesktopPopover(false);
   };
 
-  const PickerContent = () => (
-    <div className="flex flex-col gap-4 text-white">
+  const pickerContent = (
+    <div className="flex flex-col gap-5 text-white">
       {/* Reactions Section */}
       <div>
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 text-left">
-          Reaction
-        </div>
-        <div className="grid grid-cols-6 gap-2">
+        <div className="mb-2.5 text-left text-[13px] font-medium text-zinc-400">Reaction</div>
+        <div className="grid grid-cols-6 gap-1.5">
           {EMOTIONS.map((emotion) => {
             const isSelected = vote === emotion.value;
             return (
@@ -129,13 +152,15 @@ export function VotingComponent({
                   if (window.innerWidth >= 768) setShowDesktopPopover(false);
                 }}
                 title={emotion.label}
-                className={`flex h-11 w-11 items-center justify-center rounded-2xl text-2xl transition-all duration-200 hover:scale-125 cursor-pointer touch-manipulation ${
+                aria-label={emotion.label}
+                aria-pressed={isSelected}
+                className={`flex h-11 w-full items-center justify-center rounded-xl border text-2xl transition-[background-color,border-color,transform] duration-200 hover:scale-110 cursor-pointer touch-manipulation ${
                   isSelected
-                    ? "bg-yellow-400/25 border-2 border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.3)]"
-                    : "bg-white/5 border border-transparent hover:bg-white/10"
+                    ? "border-primary-container/60 bg-primary-container/15"
+                    : "border-white/[0.06] bg-white/[0.04] hover:bg-white/[0.08]"
                 }`}
               >
-                {emotion.emoji}
+                <span aria-hidden>{emotion.emoji}</span>
               </button>
             );
           })}
@@ -144,40 +169,27 @@ export function VotingComponent({
 
       {/* Ratings Section */}
       <div>
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 text-left">
-          Score Rating
+        <div className="mb-2.5 flex items-baseline justify-between text-[13px] font-medium text-zinc-400">
+          <span>Score</span>
+          {rating ? <span className="tabular-nums text-primary-fixed">{rating}/10</span> : null}
         </div>
-        <div className="grid grid-cols-5 gap-2">
-          {[...Array(10)].map((_, i) => {
-            const val = i + 1;
-            const isSelected = rating === val;
-            return (
-              <button
-                key={val}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRatingChange(val);
-                  if (window.innerWidth >= 768) setShowDesktopPopover(false);
-                }}
-                className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold cursor-pointer transition-all duration-150 touch-manipulation ${
-                  isSelected
-                    ? "bg-amber-500 text-black font-extrabold shadow-[0_0_10px_rgba(245,158,11,0.5)]"
-                    : "bg-white/5 text-white border border-white/5 hover:bg-white/10 hover:border-white/10"
-                }`}
-              >
-                {val}
-              </button>
-            );
-          })}
-        </div>
+        <ScorePicker
+          value={rating}
+          onChange={(val) => {
+            onRatingChange(val);
+            if (window.innerWidth >= 768) setShowDesktopPopover(false);
+          }}
+        />
       </div>
 
       {(vote !== null || rating !== null) && (
         <button
+          type="button"
           onClick={clearAllRatings}
-          className="w-full rounded-xl bg-red-500/10 border border-red-500/25 py-2.5 text-xs font-bold text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer touch-manipulation mt-2"
+          className={buttonClasses({ variant: "ghost", size: "sm", block: true, className: "text-zinc-400 hover:text-error" })}
         >
-          Remove Reactions & Rating
+          <span aria-hidden className="material-symbols-outlined text-[16px]">close</span>
+          Clear reaction & score
         </button>
       )}
     </div>
@@ -189,25 +201,40 @@ export function VotingComponent({
       <button
         onClick={handleOpen}
         disabled={isActionInProgress}
-        className={`flex items-center gap-1.5 border font-semibold transition-all duration-300 cursor-pointer touch-manipulation shrink-0 ${buttonClassName || "h-9 px-3 py-1.5 text-xs rounded-xl"} ${
+        aria-haspopup="dialog"
+        aria-expanded={showDesktopPopover || showDrawer}
+        aria-label={
+          iconOnly
+            ? rating
+              ? `Your rating: ${rating} out of 10. Change rating`
+              : activeEmotion
+                ? `Your reaction: ${activeEmotion.label}. Change reaction`
+                : `Rate & react to this ${label.toLowerCase()}`
+            : undefined
+        }
+        className={
           hasCustomColors
-            ? ""
-            : vote || rating
-              ? "border-yellow-400 bg-yellow-400 text-black shadow-[0_0_10px_rgba(250,204,21,0.2)] hover:bg-yellow-500"
-              : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white"
-        }`}
+            ? `flex items-center gap-1.5 font-semibold transition-colors cursor-pointer touch-manipulation shrink-0 ${buttonClassName || ""}`
+            : buttonClasses({
+                variant: "secondary",
+                size: "md",
+                className: `${buttonClassName || ""} ${
+                  vote || rating ? "border-primary-container/40 bg-primary-container/10 text-primary-fixed hover:bg-primary-container/15" : ""
+                }`,
+              })
+        }
       >
         <span className="flex items-center gap-1">
           {activeEmotion ? (
             <span className={iconOnly ? "text-xl md:text-2xl" : "text-sm"}>{activeEmotion.emoji}</span>
           ) : (
-            <span className={`material-symbols-outlined leading-none ${iconOnly ? 'text-[24px] md:text-[28px] font-black' : 'text-[16px]'}`} style={rating ? { fontVariationSettings: "'FILL' 1" } : {}}>
+            <span aria-hidden className={`material-symbols-outlined leading-none ${iconOnly ? 'text-[24px] md:text-[28px]' : 'text-[18px]'}`} style={rating ? { fontVariationSettings: "'FILL' 1" } : {}}>
               star
             </span>
           )}
           {!iconOnly && (
             <span>
-              {rating ? `${rating}/10` : activeEmotion ? activeEmotion.label : "Rate & React"}
+              {rating ? `${rating}/10` : activeEmotion ? activeEmotion.label : "Rate"}
             </span>
           )}
         </span>
@@ -229,12 +256,12 @@ export function VotingComponent({
                   top: `${coords.top}px`,
                   left: `${coords.left}px`,
                 }}
-                className="portal-popover z-[999] hidden w-[290px] rounded-2xl border border-white/10 bg-zinc-950/98 p-4 shadow-2xl backdrop-blur-2xl md:block"
+                role="dialog"
+                aria-label={`Rate & react: ${label}`}
+                className="portal-popover z-[999] hidden w-[290px] rounded-2xl border border-white/[0.08] bg-surface-container-high p-4 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.8)] md:block"
               >
-                <div className="mb-3 text-[10px] font-bold uppercase tracking-wider text-zinc-400 text-center border-b border-white/5 pb-2">
-                  {label} Feedback
-                </div>
-                <PickerContent />
+                <div className="mb-4 font-display text-[15px] font-semibold text-white">Rate this {label.toLowerCase()}</div>
+                {pickerContent}
               </motion.div>
             )}
           </AnimatePresence>
@@ -248,22 +275,32 @@ export function VotingComponent({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   onClick={() => setShowDrawer(false)}
-                  className="fixed inset-0 z-[999] md:hidden bg-black/85 backdrop-blur-md"
+                  className="fixed inset-0 z-[999] md:hidden bg-black/75 backdrop-blur-sm"
                 />
                 {/* Bottom Sheet Drawer */}
                 <motion.div
                   initial={{ y: "100%" }}
                   animate={{ y: 0 }}
                   exit={{ y: "100%" }}
-                  transition={{ type: "spring", damping: 25, stiffness: 220 }}
-                  className="fixed bottom-0 left-0 right-0 z-[1000] md:hidden rounded-t-[2.5rem] border-t border-white/10 bg-zinc-950 px-6 pb-10 pt-4 shadow-2xl"
+                  transition={{ type: "spring", damping: 30, stiffness: 300 }}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="rate-sheet-title"
+                  className="fixed bottom-0 left-0 right-0 z-[1000] md:hidden rounded-t-[28px] border-t border-white/[0.08] bg-surface-container-high px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-2xl"
                 >
                   {/* Drag Handle indicator */}
-                  <div className="mx-auto mb-5 h-1.5 w-12 rounded-full bg-white/15" onClick={() => setShowDrawer(false)} />
-                  <div className="mb-4 text-center font-semibold text-lg text-white">
-                    Rate & React
+                  <button
+                    type="button"
+                    onClick={() => setShowDrawer(false)}
+                    aria-label="Close"
+                    className="mx-auto mb-3 flex h-6 w-16 items-center justify-center"
+                  >
+                    <span className="h-1.5 w-12 rounded-full bg-white/15" />
+                  </button>
+                  <div id="rate-sheet-title" className="mb-5 font-display text-lg font-semibold text-white">
+                    Rate this {label.toLowerCase()}
                   </div>
-                  <PickerContent />
+                  {pickerContent}
                 </motion.div>
               </>
             )}

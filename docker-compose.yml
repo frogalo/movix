@@ -9,4 +9,6 @@ services:
     env_file:
       - .env.production
     ports:
-      - "3014:3014"
+      # Loopback only: the host reverse proxy reaches it, the internet cannot
+      # (otherwise Cloudflare WAF/bot rules and CF-Connecting-IP can be bypassed).
+      - "127.0.0.1:3014:3014"

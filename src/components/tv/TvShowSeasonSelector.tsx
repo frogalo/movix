@@ -1,5 +1,7 @@
 "use client";
 
+import { Button, SegmentedControl, Select } from "@/components/ui";
+
 type SeasonInfo = {
   id: number;
   name: string;
@@ -22,77 +24,65 @@ interface TvShowSeasonSelectorProps {
   handleMarkSeriesWatched: () => Promise<void>;
 }
 
+/**
+ * Season picker + bulk actions. Segmented tabs for short shows,
+ * a select once there are more seasons than fit comfortably.
+ */
 export function TvShowSeasonSelector({
   seasons,
   selectedSeason,
   setSelectedSeason,
   isLoggedIn,
-  dbShow,
   isCurrentSeasonAllWatched,
   isEntireSeriesAllWatched,
   isActionInProgress,
   handleMarkSeasonWatched,
   handleMarkSeriesWatched,
 }: TvShowSeasonSelectorProps) {
+  const regular = seasons.filter((s) => s.season_number > 0);
+  const current = selectedSeason === "auto" ? regular[0]?.season_number : selectedSeason;
+
   return (
-    <div className="mb-4 rounded-2xl border border-white/5 bg-white/[0.02] p-3 md:p-4">
-      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between min-w-0">
-        {/* Left Side: Dropdown select */}
-        <div className="flex flex-1 md:flex-initial items-center justify-between md:justify-start gap-3 min-w-0">
-          <div className="flex items-center gap-2 flex-1 md:flex-initial min-w-0">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-400 shrink-0">Season</span>
-            <select
-              value={selectedSeason}
-              onChange={(e) => setSelectedSeason(Number(e.target.value))}
-              className="w-full md:w-auto min-w-0 md:min-w-[140px] rounded-xl border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white outline-none focus:border-yellow-400/50 cursor-pointer truncate"
-            >
-              {seasons
-                .filter((s) => s.season_number > 0)
-                .map((s) => (
-                  <option key={s.id} value={s.season_number}>
-                    {s.name || `Season ${s.season_number}`} ({s.episode_count} eps)
-                  </option>
-                ))}
-            </select>
-          </div>
-          {dbShow && (
-            <span className="text-xs font-bold text-zinc-500 md:hidden bg-white/5 px-2.5 py-1 rounded-lg">
-              {dbShow.totalEpisodesTracked} watched
-            </span>
+    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      {regular.length > 6 ? (
+        <div className="md:w-64">
+          <Select
+            aria-label="Season"
+            value={current ?? ""}
+            onChange={(e) => setSelectedSeason(Number(e.target.value))}
+          >
+            {regular.map((s) => (
+              <option key={s.id} value={s.season_number}>
+                {s.name || `Season ${s.season_number}`} · {s.episode_count} episodes
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : regular.length > 1 ? (
+        <SegmentedControl
+          label="Season"
+          size="sm"
+          className="max-w-full overflow-x-auto hide-scrollbar"
+          value={String(current)}
+          onChange={(v) => setSelectedSeason(Number(v))}
+          segments={regular.map((s) => ({ value: String(s.season_number), label: `S${s.season_number}` }))}
+        />
+      ) : null}
+
+      {isLoggedIn && (!isCurrentSeasonAllWatched || !isEntireSeriesAllWatched) ? (
+        <div className="flex flex-wrap gap-2">
+          {!isCurrentSeasonAllWatched && (
+            <Button size="sm" icon="done_all" onClick={handleMarkSeasonWatched} disabled={isActionInProgress}>
+              Mark season watched
+            </Button>
+          )}
+          {!isEntireSeriesAllWatched && regular.length > 1 && (
+            <Button size="sm" variant="ghost" icon="done_all" onClick={handleMarkSeriesWatched} disabled={isActionInProgress}>
+              Mark all watched
+            </Button>
           )}
         </div>
-
-        {/* Right Side: Bulk actions */}
-        {isLoggedIn && (
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-            {!isCurrentSeasonAllWatched && (
-              <button
-                onClick={handleMarkSeasonWatched}
-                disabled={isActionInProgress}
-                className="flex-1 md:flex-initial flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white/10 hover:text-white cursor-pointer touch-manipulation whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-[15px]">done_all</span>
-                Mark Season Watched
-              </button>
-            )}
-            {!isEntireSeriesAllWatched && (
-              <button
-                onClick={handleMarkSeriesWatched}
-                disabled={isActionInProgress}
-                className="flex-1 md:flex-initial flex h-9 items-center justify-center gap-1.5 rounded-xl border border-yellow-400/25 bg-yellow-400/5 px-3 py-1.5 text-xs font-semibold text-yellow-400 transition hover:bg-yellow-400/10 cursor-pointer touch-manipulation whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-[15px]">done_all</span>
-                Mark Series Watched
-              </button>
-            )}
-            {dbShow && (
-              <span className="hidden md:inline-block text-xs font-bold text-zinc-500 uppercase tracking-wider ml-2 whitespace-nowrap">
-                {dbShow.totalEpisodesTracked} watched total
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+      ) : null}
     </div>
   );
 }

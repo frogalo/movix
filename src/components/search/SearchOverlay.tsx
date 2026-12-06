@@ -12,6 +12,7 @@ import { GameModal } from '@/components/game/GameModal';
 import { ActorModal } from '@/components/person/ActorModal';
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { Chip, Icon, IconButton, controlClasses } from '@/components/ui';
 
 export function SearchOverlay() {
   const { data: session } = useSession();
@@ -159,59 +160,107 @@ export function SearchOverlay() {
     window.dispatchEvent(new Event('library-updated'));
   };
 
-  const ResultsList = () => {
-    const getPosterUrl = (result: any) => {
-      const path = result.poster_path || result.backdrop_path || result.profile_path;
-      if (!path) return 'https://via.placeholder.com/92x138?text=No+Image';
-      if (path.startsWith('http')) return path;
-      return `https://image.tmdb.org/t/p/w92${path}`;
-    };
+  const getPosterUrl = (result: any) => {
+    const path = result.poster_path || result.profile_path || result.backdrop_path;
+    if (!path) return null;
+    if (path.startsWith('http')) return path;
+    return `https://image.tmdb.org/t/p/w92${path}`;
+  };
 
-    const getMediaLabel = (result: any) => {
-      if (result.media_type === 'game') return 'Game';
-      if (result.media_type === 'tv') return 'TV Series';
-      if (result.media_type === 'person') return result.known_for_department || 'Actor';
-      return 'Movie';
-    };
+  const getMedia = (result: any): { label: string; tone: 'movie' | 'tv' | 'game' | 'neutral'; icon: string } => {
+    if (result.media_type === 'game') return { label: 'Game', tone: 'game', icon: 'sports_esports' };
+    if (result.media_type === 'tv') return { label: 'Series', tone: 'tv', icon: 'live_tv' };
+    if (result.media_type === 'person') return { label: result.known_for_department || 'Person', tone: 'neutral', icon: 'person' };
+    return { label: 'Movie', tone: 'movie', icon: 'movie' };
+  };
 
-    return (
-      <>
-        {query.length > 0 && query.length < 3 ? (
-          <div className="px-4 py-6 text-center text-zinc-500 text-sm">Please type at least 3 characters</div>
-        ) : results.length === 0 && !isSearching && query.length >= 3 ? (
-          <div className="px-4 py-6 text-center text-zinc-500 text-sm">No results found for &ldquo;{query}&rdquo;</div>
-        ) : (
-          results.map((result) => (
-            <div 
-              key={`${result.media_type || 'item'}-${result.id}`}
-              onClick={() => handleSelect(result)}
-              className="px-4 py-3 flex items-center gap-3 hover:bg-white/10 active:bg-white/15 cursor-pointer transition-colors touch-manipulation"
-            >
-              <ImageWithLoader 
-                src={getPosterUrl(result)} 
-                alt={result.title || result.name} 
-                className="w-full h-full object-cover rounded-lg"
-                wrapperClassName="w-11 h-16 shrink-0 shadow-md bg-zinc-800 rounded-lg"
-                loaderSize={20}
-              />
-              <div className="flex flex-col overflow-hidden">
-                <span className="text-white text-sm font-semibold truncate">{result.title || result.name}</span>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-[10px] uppercase text-zinc-400 font-bold tracking-wider">{getMediaLabel(result)}</span>
-                  {(result.release_date || result.first_air_date) && (
-                    <>
-                      <span className="text-[10px] text-zinc-500">•</span>
-                      <span className="text-[10px] text-zinc-400">
-                        {result.release_date ? result.release_date.split('-')[0] : (result.first_air_date ? result.first_air_date.split('-')[0] : '')}
-                      </span>
-                    </>
-                  )}
-                </div>
+  // Keyboard navigation through results (↑ ↓ Enter)
+  const [activeIndex, setActiveIndex] = useState(0);
+  useEffect(() => setActiveIndex(0), [results]);
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' && results.length) {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % results.length);
+    } else if (e.key === 'ArrowUp' && results.length) {
+      e.preventDefault();
+      setActiveIndex((i) => (i - 1 + results.length) % results.length);
+    } else if (e.key === 'Enter' && results.length > 0) {
+      handleSelect(results[activeIndex] ?? results[0]);
+    }
+  };
+
+  const resultsList = (variant: 'desktop' | 'mobile') => {
+    const listId = `search-results-${variant}`;
+    if (query.length > 0 && query.length < 3) {
+      return <p className="px-4 py-6 text-center text-sm text-zinc-400">Keep typing — at least 3 characters.</p>;
+    }
+    if (results.length === 0 && isSearching) {
+      return (
+        <div className="space-y-1 p-2" role="status" aria-label="Searching">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center gap-3 px-2 py-2">
+              <div className="h-[60px] w-10 shrink-0 animate-pulse rounded-lg bg-white/[0.06]" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 w-2/3 animate-pulse rounded bg-white/[0.06]" />
+                <div className="h-3 w-1/3 animate-pulse rounded bg-white/[0.06]" />
               </div>
             </div>
-          ))
-        )}
-      </>
+          ))}
+        </div>
+      );
+    }
+    if (results.length === 0 && query.length >= 3) {
+      return (
+        <p className="px-4 py-6 text-center text-sm text-zinc-400">
+          Nothing found for &ldquo;{query}&rdquo;. Try a different spelling.
+        </p>
+      );
+    }
+    return (
+      <ul id={listId} role="listbox" aria-label="Search results" className="p-1.5">
+        {results.map((result, index) => {
+          const media = getMedia(result);
+          const poster = getPosterUrl(result);
+          const year = (result.release_date || result.first_air_date || '').split('-')[0];
+          const active = index === activeIndex;
+          return (
+            <li
+              key={`${result.media_type || 'item'}-${result.id}`}
+              id={`${listId}-${index}`}
+              role="option"
+              aria-selected={active}
+              onMouseEnter={() => setActiveIndex(index)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleSelect(result)}
+              className={`flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors touch-manipulation ${
+                active ? 'bg-white/[0.07]' : 'hover:bg-white/[0.05]'
+              }`}
+            >
+              <div
+                className={`h-[60px] w-10 shrink-0 overflow-hidden bg-surface-container-highest ${
+                  result.media_type === 'person' ? 'rounded-full h-10!' : 'rounded-lg'
+                }`}
+              >
+                {poster ? (
+                  <ImageWithLoader src={poster} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-zinc-400">
+                    <Icon name={media.icon} size={18} />
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-white">{result.title || result.name}</p>
+                <div className="mt-1 flex items-center gap-2">
+                  <Chip tone={media.tone}>{media.label}</Chip>
+                  {year ? <span className="text-xs tabular-nums text-zinc-400">{year}</span> : null}
+                </div>
+              </div>
+              {active ? <Icon name="keyboard_return" size={16} className="hidden text-zinc-400 md:block" /> : null}
+            </li>
+          );
+        })}
+      </ul>
     );
   };
 
@@ -221,109 +270,118 @@ export function SearchOverlay() {
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -20 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search"
+            initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.2 }}
-            className="md:hidden fixed inset-0 z-[80] bg-zinc-950/98 backdrop-blur-xl flex flex-col overscroll-none safe-top"
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            className="md:hidden fixed inset-0 z-[80] flex flex-col overscroll-none bg-surface-container-lowest safe-top"
           >
-            <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10">
-              <button
-                onClick={() => { setMobileOpen(false); setQuery(''); }}
-                className="w-10 h-10 flex items-center justify-center rounded-full text-zinc-400 active:bg-white/10 transition-colors touch-manipulation shrink-0"
-              >
-                <span className="material-symbols-outlined">arrow_back</span>
-              </button>
-              <div className="flex-1 relative">
+            <div className="flex items-center gap-2 border-b border-white/[0.07] px-3 py-3">
+              <IconButton
+                icon="arrow_back"
+                label="Close search"
+                variant="ghost"
+                onClick={() => {
+                  setMobileOpen(false);
+                  setQuery('');
+                }}
+              />
+              <div className="relative flex-1">
+                <Icon name="search" size={20} className="pointer-events-none absolute z-10 left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
                 <input
                   ref={mobileInputRef}
-                  className="w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 text-white text-base outline-none placeholder-zinc-500 focus:border-yellow-400/50 transition-colors"
-                  placeholder="Search movies, TV shows..."
-                  type="text"
+                  type="search"
+                  aria-label="Search movies, series and people"
+                  aria-controls="search-results-mobile"
+                  aria-activedescendant={results.length ? `search-results-mobile-${activeIndex}` : undefined}
+                  className={`${controlClasses} h-11 pl-11 pr-10`}
+                  placeholder="Movies, series, people"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && results.length > 0) {
-                      handleSelect(results[0]);
-                    }
-                  }}
+                  onKeyDown={handleInputKeyDown}
                   autoCapitalize="off"
                   autoCorrect="off"
+                  enterKeyHint="search"
                 />
-                {isSearching && (
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 border-2 border-white/20 border-t-tertiary rounded-full animate-spin"></div>
-                )}
+                {isSearching ? (
+                  <span aria-hidden className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-white/20 border-t-tertiary-container" />
+                ) : null}
               </div>
             </div>
-            <div 
-              className="flex-1 overflow-y-auto overscroll-none"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) {
-                  setMobileOpen(false);
-                }
-              }}
-            >
-              <ResultsList />
+            <div className="flex-1 overflow-y-auto overscroll-none pb-[env(safe-area-inset-bottom,0px)]">
+              {resultsList('mobile')}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Desktop: Inline search bar */}
-      <div ref={containerRef} className="hidden md:flex absolute top-6 right-8 z-50 flex-col items-end">
-        <div className="glass-panel rounded-full px-4 py-2 flex items-center gap-2 border border-white/10 hover:border-tertiary/50 transition-colors focus-within:border-tertiary focus-within:shadow-[0_0_15px_rgba(47,230,255,0.2)] w-80 relative bg-background/80 backdrop-blur-xl">
-          <span className="material-symbols-outlined text-zinc-400">search</span>
+      {/* Desktop: search field + account tools, top right */}
+      <div ref={containerRef} className="absolute right-8 top-6 z-50 hidden items-start gap-2 md:flex">
+        <div className="relative w-[340px]">
+          <Icon name="search" size={20} className="pointer-events-none absolute z-10 left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
           <input
-            className="bg-transparent border-none focus:ring-0 text-white font-body-md text-body-md w-full placeholder-zinc-500 outline-none"
-            placeholder="Search movies, TV shows..."
-            type="text"
+            type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-label="Search movies, series and people"
+            aria-controls="search-results-desktop"
+            aria-expanded={showDropdown && query.length > 0}
+            aria-activedescendant={showDropdown && results.length ? `search-results-desktop-${activeIndex}` : undefined}
+            className={`${controlClasses} h-11 rounded-full! border-white/[0.08]! bg-surface-container-low/85! pl-11 pr-10 backdrop-blur-xl`}
+            placeholder="Search movies, series, people…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setShowDropdown(true);
             }}
             onFocus={() => setShowDropdown(true)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && results.length > 0) {
-                handleSelect(results[0]);
-              }
-            }}
+            onKeyDown={handleInputKeyDown}
           />
-          {isSearching && (
-            <div className="w-4 h-4 border-2 border-white/20 border-t-tertiary rounded-full animate-spin absolute right-[88px]"></div>
-          )}
-          <div className="flex items-center gap-3 pl-3 ml-2 border-l border-white/10 shrink-0">
-            {session?.user && <NotificationCenter />}
-            <Link href={session?.user ? "/profile" : "/login"} className="shrink-0 flex items-center justify-center">
-              {session?.user ? (
-                <UserAvatar
-                  image={session.user.image}
-                  name={session.user.name}
-                  email={session.user.email}
-                  sizeClassName="w-9 h-9"
-                  textClassName="text-xs"
-                />
-              ) : (
-                <div className="w-9 h-9 rounded-full bg-zinc-800/80 border border-white/10 flex items-center justify-center hover:border-white/30 transition-colors shrink-0" title="Sign In">
-                  <span className="material-symbols-outlined text-zinc-400 text-[18px]">person</span>
-                </div>
-              )}
-            </Link>
-          </div>
+          {isSearching ? (
+            <span aria-hidden className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-white/20 border-t-tertiary-container" />
+          ) : null}
+
+          <AnimatePresence>
+            {showDropdown && query.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute right-0 top-full mt-2 max-h-[70vh] w-[400px] overflow-y-auto rounded-2xl border border-white/[0.08] bg-surface-container-high shadow-[0_24px_60px_-16px_rgba(0,0,0,0.8)]"
+              >
+                {resultsList('desktop')}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        <AnimatePresence>
-          {showDropdown && query.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              className="absolute top-full mt-3 w-80 bg-zinc-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden py-2"
-            >
-              <ResultsList />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <div className="flex h-11 items-center gap-1.5 rounded-full border border-white/[0.08] bg-surface-container-low/85 pl-1.5 pr-1 backdrop-blur-xl">
+          {session?.user && <NotificationCenter />}
+          <Link
+            href={session?.user ? '/profile' : '/login'}
+            aria-label={session?.user ? 'Your profile' : 'Sign in'}
+            className="flex shrink-0 items-center justify-center rounded-full"
+          >
+            {session?.user ? (
+              <UserAvatar
+                image={session.user.image}
+                name={session.user.name}
+                email={session.user.email}
+                sizeClassName="w-9 h-9"
+                textClassName="text-xs"
+              />
+            ) : (
+              <span className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-zinc-200 hover:bg-white/[0.06]">
+                <Icon name="login" size={18} />
+                Sign in
+              </span>
+            )}
+          </Link>
+        </div>
       </div>
 
       <MovieModal 

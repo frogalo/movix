@@ -46,12 +46,12 @@ export function UserAvatar({
     return (
       <ImageWithLoader
         src={image}
-        alt={name || "User Avatar"}
+        alt={name ? `${name}` : "Avatar"}
         className={`w-full h-full rounded-full object-cover ${className}`}
-        wrapperClassName={`${sizeClassName} rounded-full border-2 border-yellow-400/30 hover:border-yellow-400/60 transition-colors shrink-0 shadow-md`}
+        wrapperClassName={`${sizeClassName} rounded-full ring-1 ring-white/15 shrink-0`}
         loaderSize={14}
         fallback={
-          <div className={`${sizeClassName} rounded-full bg-gradient-to-br from-zinc-800 to-zinc-950 border-2 border-yellow-400/40 flex items-center justify-center font-avatar-initials text-yellow-400 ${textClassName} ${className} shrink-0 shadow-md`}>
+          <div className={`${sizeClassName} rounded-full bg-surface-container-high ring-1 ring-white/15 flex items-center justify-center font-avatar-initials text-primary-container ${textClassName} ${className} shrink-0`}>
             {initials}
           </div>
         }
@@ -60,7 +60,7 @@ export function UserAvatar({
   }
 
   return (
-    <div className={`${sizeClassName} rounded-full bg-gradient-to-br from-zinc-800 to-zinc-950 border-2 border-yellow-400/40 flex items-center justify-center font-avatar-initials text-yellow-400 ${textClassName} ${className} shrink-0 shadow-md`}>
+    <div className={`${sizeClassName} rounded-full bg-surface-container-high ring-1 ring-white/15 flex items-center justify-center font-avatar-initials text-primary-container ${textClassName} ${className} shrink-0`}>
       {initials}
     </div>
   );

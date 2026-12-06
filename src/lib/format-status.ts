@@ -1,7 +1,24 @@
+import type { ChipTone } from "@/components/ui/Chip";
+
 export interface FormattedStatus {
   label: string;
+  tone: ChipTone;
   colorClass: string;
   bgClass: string;
+}
+
+const TONE_CLASSES: Record<ChipTone, { colorClass: string; bgClass: string }> = {
+  neutral: { colorClass: "text-zinc-300", bgClass: "bg-white/[0.05] text-zinc-300 border border-white/10" },
+  accent: { colorClass: "text-primary-fixed", bgClass: "bg-primary-container/10 text-primary-fixed border border-primary-container/25" },
+  movie: { colorClass: "text-primary-fixed", bgClass: "bg-media-movie/10 text-primary-fixed border border-media-movie/25" },
+  tv: { colorClass: "text-secondary", bgClass: "bg-media-tv/10 text-secondary border border-media-tv/25" },
+  game: { colorClass: "text-media-game", bgClass: "bg-media-game/10 text-media-game border border-media-game/25" },
+  success: { colorClass: "text-success", bgClass: "bg-success/10 text-success border border-success/25" },
+  danger: { colorClass: "text-error", bgClass: "bg-error/10 text-error border border-error/25" },
+};
+
+function make(label: string, tone: ChipTone): FormattedStatus {
+  return { label, tone, ...TONE_CLASSES[tone] };
 }
 
 export function formatTvStatus(status: string | null | undefined): FormattedStatus {
@@ -10,85 +27,39 @@ export function formatTvStatus(status: string | null | undefined): FormattedStat
   switch (normalized) {
     case "continuing":
     case "watching":
-      return {
-        label: "Watching",
-        colorClass: "text-teal-400",
-        bgClass: "bg-teal-500/10 text-teal-400 border border-teal-500/25",
-      };
+      return make("Watching", "tv");
     case "up_to_date":
     case "up to date":
     case "uptodate":
-      return {
-        label: "Up to Date",
-        colorClass: "text-emerald-400",
-        bgClass: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/25",
-      };
+      return make("Up to date", "success");
     case "completed":
-      return {
-        label: "Completed",
-        colorClass: "text-emerald-400",
-        bgClass: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/25",
-      };
+      return make("Completed", "success");
     case "plan_to_watch":
     case "plan to watch":
     case "plantowatch":
-      return {
-        label: "Plan to Watch",
-        colorClass: "text-blue-400",
-        bgClass: "bg-blue-500/10 text-blue-400 border border-blue-500/25",
-      };
+      return make("Plan to watch", "neutral");
     case "dropped":
-      return {
-        label: "Dropped",
-        colorClass: "text-red-400",
-        bgClass: "bg-red-500/10 text-red-400 border border-red-500/25",
-      };
+      return make("Dropped", "danger");
     case "not_started_yet":
     case "not_started":
     case "not started":
-      return {
-        label: "Not Started",
-        colorClass: "text-zinc-400",
-        bgClass: "bg-zinc-500/10 text-zinc-400 border border-zinc-500/25",
-      };
+      return make("Not started", "neutral");
     case "ended":
-      return {
-        label: "Ended",
-        colorClass: "text-zinc-400",
-        bgClass: "bg-zinc-500/10 text-zinc-400 border border-zinc-500/25",
-      };
+      return make("Ended", "neutral");
     case "canceled":
     case "cancelled":
-      return {
-        label: "Canceled",
-        colorClass: "text-rose-400",
-        bgClass: "bg-rose-500/10 text-rose-400 border border-rose-500/25",
-      };
+      return make("Canceled", "danger");
     case "returning_series":
     case "returning series":
-      return {
-        label: "Returning Series",
-        colorClass: "text-purple-400",
-        bgClass: "bg-purple-500/10 text-purple-400 border border-purple-500/25",
-      };
+      return make("Returning series", "tv");
     case "in_production":
     case "in production":
-      return {
-        label: "In Production",
-        colorClass: "text-amber-400",
-        bgClass: "bg-amber-500/10 text-amber-400 border border-amber-500/25",
-      };
+      return make("In production", "accent");
     default: {
-      const formattedLabel = normalized
-        ? normalized
-            .replace(/_/g, " ")
-            .replace(/\b\w/g, (c) => c.toUpperCase())
+      const label = normalized
+        ? normalized.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())
         : "Tracked";
-      return {
-        label: formattedLabel,
-        colorClass: "text-purple-400",
-        bgClass: "bg-purple-500/10 text-purple-400 border border-purple-500/25",
-      };
+      return make(label, "tv");
     }
   }
 }

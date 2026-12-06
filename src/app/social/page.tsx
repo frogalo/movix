@@ -4,8 +4,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = 'force-dynamic';
-import Link from "next/link";
-import { UserSearch, UserPlus, Search } from "lucide-react";
+import { ButtonLink, EmptyState } from "@/components/ui";
+import { PageContainer, PageHeader } from "@/components/ui/PageShell";
 import {
   SocialFeedClient,
   FeedGroupedItem,
@@ -168,45 +168,28 @@ export default async function SocialPage() {
 
   if (followedUserIds.length === 0) {
     return (
-      <main className="relative min-h-screen w-full overflow-y-auto pb-24 md:ml-64 md:w-[calc(100%-16rem)] md:pb-12">
-        <section className="relative overflow-hidden px-6 pb-8 pt-24 md:px-12 md:pt-16">
-          <div className="absolute inset-0 z-0 opacity-15 pointer-events-none">
-            <div className="absolute left-0 top-0 h-[500px] w-[500px] rounded-full bg-[#571bc1] blur-[120px]" />
-            <div className="absolute right-0 bottom-0 h-[300px] w-[300px] rounded-full bg-[#ffcc00] blur-[100px]" />
-          </div>
-
-          <div className="relative z-10 mx-auto max-w-3xl">
-            <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h1 className="text-3xl md:text-4xl font-black text-white font-['Space_Grotesk'] mb-1">
-                  Social
-                </h1>
-              </div>
-              <Link
-                href="/social/search"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/20 text-yellow-400 text-xs font-bold uppercase tracking-wider transition self-start sm:self-auto"
-              >
-                <UserSearch className="w-4 h-4" />
-                Find Friends
-              </Link>
-            </div>
-
-            <div className="text-center py-24 text-zinc-500 glass-panel rounded-2xl border border-white/5 p-8">
-              <UserPlus className="w-16 h-16 mx-auto mb-4 text-yellow-400/60" />
-              <p className="text-xl font-bold text-white mb-2">You aren&apos;t following anyone yet</p>
-              <p className="text-sm text-zinc-400 max-w-md mx-auto mb-6">
-                Search for other Movix members and follow them to see their movie ratings and TV show activity here.
-              </p>
-              <Link
-                href="/social/search"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black text-xs font-bold uppercase tracking-wider transition shadow-[0_0_20px_rgba(255,204,0,0.3)]"
-              >
-                <Search className="w-4 h-4" />
-                Find Friends to Follow
-              </Link>
-            </div>
-          </div>
-        </section>
+      <main className="relative min-h-screen w-full md:ml-64 md:w-[calc(100%-16rem)]">
+        <PageContainer className="max-w-5xl">
+        <PageHeader
+          title="Social"
+          description="Ratings and episodes from the people you follow."
+          actions={
+            <ButtonLink href="/social/search" icon="person_search">
+              Find friends
+            </ButtonLink>
+          }
+        />
+          <EmptyState
+            icon="group_add"
+            title="You aren't following anyone yet"
+            body="Follow other movix members to see their movie ratings and series activity here."
+            action={
+              <ButtonLink href="/social/search" variant="primary" icon="search">
+                Find people to follow
+              </ButtonLink>
+            }
+          />
+        </PageContainer>
       </main>
     );
   }
@@ -383,46 +366,31 @@ export default async function SocialPage() {
   }
 
   return (
-    <main className="relative min-h-screen w-full overflow-y-auto pb-24 md:ml-64 md:w-[calc(100%-16rem)] md:pb-12">
-      <section className="relative overflow-hidden px-6 pb-8 pt-24 md:px-12 md:pt-16">
-        <div className="absolute inset-0 z-0 opacity-15 pointer-events-none">
-          <div className="absolute left-0 top-0 h-[500px] w-[500px] rounded-full bg-[#571bc1] blur-[120px]" />
-          <div className="absolute right-0 bottom-0 h-[300px] w-[300px] rounded-full bg-[#ffcc00] blur-[100px]" />
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-7xl">
-          <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl md:text-4xl font-black text-white font-['Space_Grotesk'] mb-1">
-                Social
-              </h1>
-            </div>
-            <Link
-              href="/social/search"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/20 text-yellow-400 text-xs font-bold uppercase tracking-wider transition self-start sm:self-auto"
-            >
-              <UserSearch className="w-4 h-4" />
-              Find Friends
-            </Link>
-          </div>
-
-          {feedWithPosters.length === 0 ? (
-            <div className="text-center py-24 text-zinc-500 glass-panel rounded-2xl border border-white/5 p-8">
-              <span className="material-symbols-outlined text-7xl mb-4 block opacity-30">feed</span>
-              <p className="text-lg font-semibold text-zinc-400 mb-2">No recent activity</p>
-              <p className="text-sm text-zinc-600">
-                The members you follow haven&apos;t rated any movies or watched any episodes recently.
-              </p>
-            </div>
-          ) : (
-            <SocialFeedClient
-              groupedByDay={groupedByDay}
-              myRatingMapObj={myRatingMapObj}
-              myWatchedShowKeysArr={myWatchedShowKeysArr}
-            />
-          )}
-        </div>
-      </section>
+    <main className="relative min-h-screen w-full md:ml-64 md:w-[calc(100%-16rem)]">
+      <PageContainer className="max-w-5xl">
+        <PageHeader
+          title="Social"
+          description="Ratings and episodes from the people you follow."
+          actions={
+            <ButtonLink href="/social/search" icon="person_search">
+              Find friends
+            </ButtonLink>
+          }
+        />
+        {feedWithPosters.length === 0 ? (
+          <EmptyState
+            icon="dynamic_feed"
+            title="No recent activity"
+            body="The people you follow haven't rated a movie or watched an episode lately."
+          />
+        ) : (
+          <SocialFeedClient
+            groupedByDay={groupedByDay}
+            myRatingMapObj={myRatingMapObj}
+            myWatchedShowKeysArr={myWatchedShowKeysArr}
+          />
+        )}
+      </PageContainer>
     </main>
   );
 }

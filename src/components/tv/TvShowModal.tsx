@@ -1,16 +1,28 @@
 "use client";
 
+import { mutate, toast } from "@/lib/toast";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
 import { useSession } from "next-auth/react";
 import { TrailerPlayer } from "@/components/common/TrailerPlayer";
 import { MovieCastList } from "@/components/movie/MovieCastList";
 import { ActorModal } from "@/components/person/ActorModal";
-import { TvShowModalHero } from "./TvShowModalHero";
-import { TvShowStatsAndActions } from "./TvShowStatsAndActions";
+import { VotingComponent } from "@/components/common/VotingComponent";
 import { TvShowSeasonSelector } from "./TvShowSeasonSelector";
 import { TvShowEpisodeCard, EpisodeProgress } from "./TvShowEpisodeCard";
+import {
+  Button,
+  Chip,
+  EmptyState,
+  FactList,
+  IconButton,
+  MediaBody,
+  MediaHero,
+  MediaModal,
+  MediaModalSkeleton,
+  ScoreBadge,
+  SectionHeading,
+  Skeleton,
+} from "@/components/ui";
 
 interface TvShowModalProps {
   showId: string | number | null;
@@ -97,12 +109,7 @@ export function TvShowModal({
   const [isWatchlistAction, setIsWatchlistAction] = useState(false);
   const [showTrailer, setShowTrailer] = useState(false);
   const [selectedActorId, setSelectedActorId] = useState<number | null>(null);
-  const [mounted, setMounted] = useState(false);
   const [hasScrolledToEpisode, setHasScrolledToEpisode] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     setActiveShowId(showId);
@@ -178,11 +185,11 @@ export function TvShowModal({
     
     try {
       if (isInLibrary) {
-        await fetch(`/api/tv?tvdbId=${dbShow?.tvdbId || data.details.id}`, {
+        await mutate(`/api/tv?tvdbId=${dbShow?.tvdbId || data.details.id}`, {
           method: "DELETE",
         });
       } else {
-        await fetch("/api/tv", {
+        await mutate("/api/tv", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -201,6 +208,7 @@ export function TvShowModal({
       if (onLibraryUpdate) onLibraryUpdate();
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsWatchlistAction(false);
     }
@@ -211,7 +219,7 @@ export function TvShowModal({
     setIsWatchlistAction(true);
 
     try {
-      await fetch("/api/tv", {
+      await mutate("/api/tv", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -229,6 +237,7 @@ export function TvShowModal({
       if (onLibraryUpdate) onLibraryUpdate();
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsWatchlistAction(false);
     }
@@ -241,7 +250,7 @@ export function TvShowModal({
     setIsActionInProgress(actionKey);
 
     try {
-      await fetch("/api/tv/episodes", {
+      await mutate("/api/tv/episodes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -272,6 +281,7 @@ export function TvShowModal({
       if (onLibraryUpdate) onLibraryUpdate();
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsActionInProgress(null);
     }
@@ -284,7 +294,7 @@ export function TvShowModal({
     setIsActionInProgress(actionKey);
 
     try {
-      await fetch("/api/tv/episodes", {
+      await mutate("/api/tv/episodes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -313,6 +323,7 @@ export function TvShowModal({
       });
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsActionInProgress(null);
     }
@@ -325,7 +336,7 @@ export function TvShowModal({
     setIsActionInProgress(actionKey);
 
     try {
-      await fetch("/api/tv/episodes", {
+      await mutate("/api/tv/episodes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -354,6 +365,7 @@ export function TvShowModal({
       });
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsActionInProgress(null);
     }
@@ -364,7 +376,7 @@ export function TvShowModal({
     setIsActionInProgress("series-vote");
 
     try {
-      await fetch("/api/tv", {
+      await mutate("/api/tv", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -387,6 +399,7 @@ export function TvShowModal({
       });
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsActionInProgress(null);
     }
@@ -397,7 +410,7 @@ export function TvShowModal({
     setIsActionInProgress("series-rating");
 
     try {
-      await fetch("/api/tv", {
+      await mutate("/api/tv", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -420,6 +433,7 @@ export function TvShowModal({
       });
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsActionInProgress(null);
     }
@@ -433,7 +447,7 @@ export function TvShowModal({
     const episodeCount = currentSeasonMeta ? currentSeasonMeta.episode_count : 0;
 
     try {
-      await fetch("/api/tv/episodes", {
+      await mutate("/api/tv/episodes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -453,6 +467,7 @@ export function TvShowModal({
       if (onLibraryUpdate) onLibraryUpdate();
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsActionInProgress(null);
     }
@@ -470,7 +485,7 @@ export function TvShowModal({
       }));
 
     try {
-      await fetch("/api/tv/episodes", {
+      await mutate("/api/tv/episodes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -489,175 +504,150 @@ export function TvShowModal({
       if (onLibraryUpdate) onLibraryUpdate();
     } catch (e) {
       console.error(e);
+      toast("Couldn't update your progress. Try again.", "error");
     } finally {
       setIsActionInProgress(null);
     }
   };
 
-  if (!mounted || typeof document === "undefined") return null;
+  const handleAwardClick = async (award: { recipient?: string | null }) => {
+    if (!award.recipient || !details) return;
+    const recipientName = award.recipient.trim().toLowerCase();
+    const castMatch = details.cast?.find((c) => {
+      const name = (c.name || "").toLowerCase();
+      return name === recipientName || name.includes(recipientName) || recipientName.includes(name);
+    });
+    if (castMatch?.id) {
+      setSelectedActorId(castMatch.id);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(award.recipient)}`);
+      if (res.ok) {
+        const searchData = await res.json();
+        const personMatch =
+          searchData.results?.find((r: { media_type?: string }) => r.media_type === "person") || searchData.results?.[0];
+        if (personMatch?.id) setSelectedActorId(personMatch.id);
+      }
+    } catch (e) {
+      console.error("[AWARD_CLICK_TV_SEARCH_ERROR]", e);
+    }
+  };
 
-  return createPortal(
+  const firstAired = details?.first_air_date ? new Date(details.first_air_date) : null;
+  const genreNames = details?.genres?.slice(0, 3).map((g) => g.name) ?? [];
+  const awards = details?.awards?.hasAwards ? details.awards : null;
+
+  return (
     <>
-      <AnimatePresence>
-        {isOpen && (
-          <div className="fixed inset-0 z-[100] flex items-end md:items-center justify-center md:p-8 overscroll-none">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/85 backdrop-blur-2xl"
-              onClick={onClose}
+      <MediaModal
+        isOpen={isOpen}
+        onClose={onClose}
+        labelledBy="tv-modal-title"
+        busy={!data || isLoading}
+      >
+        {!details ? (
+          <MediaModalSkeleton />
+        ) : (
+          <>
+            <MediaHero
+              titleId="tv-modal-title"
+              title={details.name}
+              backdrop={details.backdrop_path ? `https://image.tmdb.org/t/p/w1280${details.backdrop_path}` : null}
+              poster={details.poster_path ? `https://image.tmdb.org/t/p/w342${details.poster_path}` : null}
+              fallbackIcon="live_tv"
+              eyebrowChips={
+                <>
+                  <Chip tone="tv" icon="live_tv">Series</Chip>
+                  {awards ? <TrophyShowcase awards={awards} variant="badge-only" /> : null}
+                </>
+              }
+              meta={[
+                firstAired ? String(firstAired.getFullYear()) : null,
+                details.number_of_seasons
+                  ? `${details.number_of_seasons} season${details.number_of_seasons === 1 ? "" : "s"}`
+                  : null,
+              ]}
+              chips={genreNames.length ? genreNames.map((g) => <Chip key={g}>{g}</Chip>) : null}
+              actions={
+                <>
+                  {isLoggedIn && !isInLibrary ? (
+                    <Button
+                      variant="primary"
+                      icon="add"
+                      onClick={handleLibraryToggle}
+                      loading={isWatchlistAction}
+                    >
+                      Track series
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant={isLoggedIn && !isInLibrary ? "secondary" : "primary"}
+                    icon="play_arrow"
+                    iconFilled
+                    onClick={() => setShowTrailer(true)}
+                  >
+                    Watch trailer
+                  </Button>
+                  {isLoggedIn && isInLibrary ? (
+                    <>
+                      <Button
+                        icon="check"
+                        onClick={handleLibraryToggle}
+                        loading={isWatchlistAction}
+                        aria-pressed
+                        aria-label="Tracking. Stop tracking this series"
+                        className="text-primary-fixed"
+                      >
+                        Tracking
+                      </Button>
+                      <VotingComponent
+                        vote={dbShow?.vote || null}
+                        rating={dbShow?.rating || null}
+                        onVoteChange={handleSeriesVote}
+                        onRatingChange={handleSeriesRating}
+                        isActionInProgress={isActionInProgress !== null}
+                        label="Series"
+                      />
+                      <IconButton
+                        icon="favorite"
+                        label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+                        aria-pressed={isFavorite}
+                        active={isFavorite}
+                        onClick={handleFavoriteToggle}
+                        disabled={isWatchlistAction}
+                        className="h-11 w-11"
+                      />
+                    </>
+                  ) : null}
+                </>
+              }
             />
 
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 24 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 24 }}
-              transition={{ duration: 0.28, ease: "easeOut" }}
-              className="glass-panel relative z-10 flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden rounded-none md:h-auto md:max-h-[calc(100vh-4rem)] md:rounded-[2rem] border border-white/10 shadow-[0_40px_120px_rgba(0,0,0,0.6)]"
-            >
-              <button
-                onClick={onClose}
-                className="fixed md:absolute right-4 z-50 w-10 h-10 flex items-center justify-center rounded-full border border-white/10 bg-black/60 text-white transition hover:bg-black/80 touch-manipulation"
-                style={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
-              >
-                <span className="material-symbols-outlined">close</span>
-              </button>
+            <MediaBody
+              main={
+                <>
+                  <section className="space-y-3">
+                    <SectionHeading title="Overview" size="sm" as="h3" />
+                    <p className="max-w-[68ch] text-[15px] leading-7 text-zinc-300">
+                      {details.overview || "No synopsis available yet."}
+                    </p>
+                  </section>
 
-              {(!data || isLoading || !details) ? (
-                <div className="flex-1 overflow-y-auto md:overflow-hidden h-full flex flex-col md:flex-row animate-pulse">
-                  <div className="relative w-full shrink-0 overflow-hidden h-[300px] md:h-auto md:w-[44%] bg-zinc-900 flex flex-col justify-end p-6">
-                    <div className="space-y-2 md:hidden">
-                      <div className="h-5 w-24 rounded-full bg-zinc-800" />
-                      <div className="h-8 w-48 rounded-xl bg-zinc-800" />
-                      <div className="h-4 w-32 rounded-md bg-zinc-800/80" />
-                    </div>
-                  </div>
-                  <div className="flex-1 p-5 md:p-8 space-y-6 overflow-y-auto">
-                    <div className="hidden md:block space-y-3">
-                      <div className="h-6 w-28 rounded-full bg-zinc-800" />
-                      <div className="h-9 w-64 rounded-xl bg-zinc-800" />
-                      <div className="h-4 w-44 rounded-md bg-zinc-800/70" />
-                    </div>
-                    <div className="flex gap-4">
-                      <div className="h-16 w-16 rounded-2xl bg-zinc-800" />
-                      <div className="h-16 flex-1 rounded-2xl bg-zinc-800/60" />
-                    </div>
-                    <div className="rounded-2xl bg-zinc-900/40 p-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="h-4 w-16 rounded bg-amber-400/20" />
-                          <div className="h-4 w-24 rounded bg-zinc-800" />
-                        </div>
-                        <div className="h-5 w-16 rounded-full bg-zinc-800/60" />
-                      </div>
-                      <div className="flex gap-2">
-                        <div className="h-6 w-32 rounded-xl bg-zinc-800/60" />
-                        <div className="h-6 w-24 rounded-xl bg-zinc-800/60" />
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      <div className="h-8 w-48 rounded-xl bg-zinc-800/70" />
-                      <div className="space-y-2">
-                        {[1, 2, 3].map((i) => (
-                          <div key={i} className="h-20 rounded-xl bg-zinc-900/80" />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex-1 overflow-y-auto md:overflow-hidden h-full flex flex-col md:flex-row">
-                  <TvShowModalHero
-                    name={details.name}
-                    backdropPath={details.backdrop_path}
-                    posterPath={details.poster_path}
-                    genres={details.genres}
-                    awards={details.awards}
+                  <MovieCastList
+                    isLoading={false}
+                    cast={details.cast}
+                    onSelectActor={(actorId) => setSelectedActorId(actorId)}
                   />
 
-                  <div className="flex flex-1 flex-col overflow-y-auto bg-background p-4 md:p-8">
-                    <div className="space-y-4 md:space-y-6 mb-6">
-                      <TvShowStatsAndActions
-                        firstAirDate={details.first_air_date}
-                        numberOfSeasons={details.number_of_seasons}
-                        numberOfEpisodes={details.number_of_episodes}
-                        voteAverage={details.vote_average}
-                        isLoggedIn={isLoggedIn}
-                        isInLibrary={isInLibrary}
-                        isFavorite={isFavorite}
-                        isWatchlistAction={isWatchlistAction}
-                        isActionInProgress={isActionInProgress !== null}
-                        dbShowVote={dbShow?.vote || null}
-                        dbShowRating={dbShow?.rating || null}
-                        handleLibraryToggle={handleLibraryToggle}
-                        handleFavoriteToggle={handleFavoriteToggle}
-                        handleSeriesVote={handleSeriesVote}
-                        handleSeriesRating={handleSeriesRating}
-                      />
-
-                      <div className="max-h-24 overflow-y-auto text-xs md:text-sm leading-relaxed text-zinc-400">
-                        {details.overview || "No synopsis available."}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <button
-                          onClick={() => setShowTrailer(true)}
-                          className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10 active:scale-[0.98] touch-manipulation"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">movie</span>
-                          Watch Trailer
-                        </button>
-                        {details.awards?.hasAwards && (
-                          <TrophyShowcase awards={details.awards} variant="badge-only" />
-                        )}
-                      </div>
-
-                      {/* Full Awards Showcase Section */}
-                      {details.awards?.hasAwards && (
-                        <div className="pt-1 pb-2">
-                          <TrophyShowcase
-                            awards={details.awards}
-                            title={details.name}
-                            onAwardClick={async (award) => {
-                              if (!award.recipient) return;
-                              const recipientName = award.recipient.trim().toLowerCase();
-                              const castMatch = details.cast?.find((c: any) => {
-                                const name = (c.name || '').toLowerCase();
-                                return name === recipientName || name.includes(recipientName) || recipientName.includes(name);
-                              });
-                              if (castMatch?.id) {
-                                setSelectedActorId(castMatch.id);
-                                return;
-                              }
-                              try {
-                                const res = await fetch(`/api/search?q=${encodeURIComponent(award.recipient)}`);
-                                if (res.ok) {
-                                  const searchData = await res.json();
-                                  const personMatch = searchData.results?.find((r: any) => r.media_type === 'person') || searchData.results?.[0];
-                                  if (personMatch?.id) {
-                                    setSelectedActorId(personMatch.id);
-                                  }
-                                }
-                              } catch (e) {
-                                console.error('[AWARD_CLICK_TV_SEARCH_ERROR]', e);
-                              }
-                            }}
-                          />
-                        </div>
-                      )}
-
-                      {details.cast && details.cast.length > 0 && (
-                        <div>
-                          <MovieCastList
-                            isLoading={isLoading}
-                            cast={details.cast}
-                            onSelectActor={(actorId) => setSelectedActorId(actorId)}
-                          />
-                        </div>
-                      )}
-                    </div>
-
+                  <section className="space-y-4" aria-labelledby="tv-episodes-heading">
+                    <SectionHeading
+                      id="tv-episodes-heading"
+                      title="Episodes"
+                      size="sm"
+                      as="h3"
+                      count={season?.episodes?.length}
+                    />
                     <TvShowSeasonSelector
                       seasons={details.seasons}
                       selectedSeason={selectedSeason}
@@ -670,14 +660,11 @@ export function TvShowModal({
                       handleMarkSeasonWatched={handleMarkSeasonWatched}
                       handleMarkSeriesWatched={handleMarkSeriesWatched}
                     />
-
-                    <div className="flex-1 overflow-y-visible md:overflow-y-auto pr-1 pb-24 md:pb-0 space-y-3 md:space-y-4 hide-scrollbar overscroll-none">
+                    <div className="space-y-3" aria-busy={isLoading || undefined}>
                       {isLoading ? (
-                        <div className="flex h-32 items-center justify-center">
-                          <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-yellow-400"></div>
-                        </div>
+                        [1, 2, 3].map((i) => <Skeleton key={i} className="h-28 w-full rounded-2xl" />)
                       ) : !season || season.episodes.length === 0 ? (
-                        <div className="py-8 text-center text-zinc-500">No episodes found.</div>
+                        <EmptyState icon="live_tv" title="No episodes yet" body="This season hasn't been listed." />
                       ) : (
                         season.episodes.map((ep) => (
                           <TvShowEpisodeCard
@@ -693,13 +680,35 @@ export function TvShowModal({
                         ))
                       )}
                     </div>
-                  </div>
-                </div>
-              )}
-            </motion.div>
-          </div>
+                  </section>
+
+                  {awards ? (
+                    <TrophyShowcase awards={awards} title={details.name} onAwardClick={handleAwardClick} />
+                  ) : null}
+                </>
+              }
+              aside={
+                <>
+                  <ScoreBadge score={details.vote_average} />
+                  <FactList
+                    facts={[
+                      firstAired
+                        ? {
+                            label: "First aired",
+                            value: firstAired.toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" }),
+                          }
+                        : null,
+                      details.number_of_seasons ? { label: "Seasons", value: details.number_of_seasons } : null,
+                      details.number_of_episodes ? { label: "Episodes", value: details.number_of_episodes } : null,
+                      dbShow ? { label: "You've watched", value: `${dbShow.totalEpisodesTracked} episodes` } : null,
+                    ]}
+                  />
+                </>
+              }
+            />
+          </>
         )}
-      </AnimatePresence>
+      </MediaModal>
 
       {isOpen && data && details && (
         <TrailerPlayer
@@ -720,7 +729,6 @@ export function TvShowModal({
           setSelectedActorId(null);
         }}
       />
-    </>,
-    document.body
+    </>
   );
 }

@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { Movie } from "@/components/home/TrendingMoviesCarousel";
 import { ImageWithLoader } from "@/components/common/ImageWithLoader";
+import { Button, Icon, Skeleton } from "@/components/ui";
+import { PageHeader } from "@/components/ui/PageShell";
+import { PosterBadge } from "@/components/ui/PosterCard";
 
 type ApiResponse = {
   page: number;
@@ -33,75 +36,84 @@ export default function Discovery() {
 
   const currentMovie = movies[currentIndex];
 
+  const [isSaving, setIsSaving] = useState(false);
+  const handleSave = async () => {
+    if (!currentMovie) return;
+    setIsSaving(true);
+    try {
+      await fetch("/api/watchlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ movieId: currentMovie.id }),
+      });
+    } finally {
+      setIsSaving(false);
+      handleNext();
+    }
+  };
+
+  const year = currentMovie?.release_date ? new Date(currentMovie.release_date).getFullYear() : null;
+
   return (
-    <main className="md:ml-64 w-full md:w-[calc(100%-16rem)] relative h-screen overflow-hidden flex flex-col bg-[#131318]">
-      {/* Top Header */}
-      <div className="w-full flex items-center justify-between px-5 md:px-16 pt-20 md:pt-12 pb-4 md:pb-6">
-        <h1 className="text-2xl md:text-4xl font-bold font-['Space_Grotesk'] tracking-tight text-white">Discover</h1>
-        <button className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-zinc-800/50 border border-white/10 flex items-center justify-center hover:bg-zinc-700/50 active:bg-zinc-600/50 transition-colors touch-manipulation">
-          <span className="material-symbols-outlined text-zinc-300">tune</span>
-        </button>
+    <main className="relative flex h-[100dvh] w-full flex-col overflow-hidden md:ml-64 md:w-[calc(100%-16rem)]">
+      <div className="mx-auto w-full max-w-[1600px] px-4 pt-24 md:px-10 md:pt-12">
+        <PageHeader title="Discover" description="Skip, save for later, or like. One movie at a time." className="mb-6 md:mb-8" />
       </div>
 
-      {/* Card Container */}
-      <div className="flex-1 w-full flex items-center justify-center relative px-4">
+      <div className="relative flex w-full flex-1 items-center justify-center px-4">
         {currentMovie ? (
-          <div className="relative w-full max-w-[420px] h-[60vh] md:h-[600px] rounded-[2rem] overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-white/10 group cursor-grab active:cursor-grabbing">
-            <ImageWithLoader 
-              src={currentMovie.poster_path ? `https://image.tmdb.org/t/p/w500${currentMovie.poster_path}` : ''} 
-              alt={currentMovie.title}
-              className="absolute inset-0 w-full h-full object-cover"
-              loaderSize={60}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></div>
-            
-            {/* Top Badges */}
-            <div className="absolute top-4 left-4 right-4 flex justify-between items-start">
-              <div className="flex items-center gap-1 bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
-                <span className="material-symbols-outlined text-[14px] text-purple-400" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                <span className="text-white text-sm font-bold">{currentMovie.vote_average?.toFixed(1) || 'N/A'}</span>
+          <article
+            aria-live="polite"
+            className="relative h-[58vh] w-full max-w-[420px] overflow-hidden rounded-2xl bg-surface-container-high shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] ring-1 ring-white/10 md:h-[600px]"
+          >
+            {currentMovie.poster_path ? (
+              <ImageWithLoader
+                src={`https://image.tmdb.org/t/p/w500${currentMovie.poster_path}`}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+                loaderSize={60}
+              />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center text-zinc-600">
+                <Icon name="movie" size={56} />
               </div>
-              <div className="flex gap-2">
-                <span className="bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-xs text-white">Sci-Fi</span>
-                <span className="bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-xs text-white">Drama</span>
-              </div>
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-transparent" />
+
+            <div className="absolute left-4 top-4">
+              <PosterBadge icon="star">{currentMovie.vote_average ? currentMovie.vote_average.toFixed(1) : "N/A"}</PosterBadge>
             </div>
 
-            {/* Bottom Content */}
-            <div className="absolute bottom-0 left-0 right-0 p-5 md:p-8 flex flex-col gap-2">
-              <h2 className="text-2xl md:text-4xl font-bold text-white font-['Space_Grotesk'] leading-tight drop-shadow-lg line-clamp-2">{currentMovie.title || currentMovie.name}</h2>
-              <div className="flex items-center gap-2 text-sm text-zinc-400 mb-2 font-['Inter']">
-                <span>{currentMovie.release_date ? new Date(currentMovie.release_date).getFullYear() : ''}</span>
-                <span>•</span>
-                <span>2h 14m</span>
-              </div>
-              <p className="text-xs md:text-sm text-zinc-300 line-clamp-2 md:line-clamp-3 font-['Inter']">
-                {currentMovie.overview}
-              </p>
+            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-5 md:p-7">
+              <h2 className="line-clamp-2 font-display text-2xl font-bold leading-tight tracking-[-0.02em] text-white md:text-[34px]">
+                {currentMovie.title || currentMovie.name}
+              </h2>
+              {year ? <p className="text-sm text-zinc-300">{year}</p> : null}
+              <p className="line-clamp-3 text-sm leading-relaxed text-zinc-300">{currentMovie.overview}</p>
             </div>
-            
-            {/* Next Indicator */}
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col items-center opacity-0 group-hover:opacity-100 transition-opacity translate-x-4 group-hover:translate-x-0 duration-300">
-              <span className="material-symbols-outlined text-white text-3xl drop-shadow-md">chevron_right</span>
-              <span className="text-white text-[10px] tracking-widest mt-1 drop-shadow-md font-bold">NEXT</span>
-            </div>
-          </div>
+          </article>
         ) : (
-          <div className="text-white">Loading discoveries...</div>
+          <Skeleton className="h-[58vh] w-full max-w-[420px] rounded-2xl md:h-[600px]" />
         )}
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex items-center justify-center gap-4 md:gap-6 pb-24 md:pb-16 pt-4 md:pt-6">
-        <button onClick={handleNext} className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-zinc-800 border border-white/5 flex items-center justify-center hover:bg-zinc-700 active:scale-95 transition-all shadow-lg text-red-400 touch-manipulation">
-          <span className="material-symbols-outlined text-[22px] md:text-[24px]">close</span>
-        </button>
-        <button className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-zinc-800 border border-white/5 flex items-center justify-center hover:bg-zinc-700 active:scale-95 transition-all shadow-lg text-purple-300 touch-manipulation">
-          <span className="material-symbols-outlined text-[18px] md:text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>bookmark</span>
-        </button>
-        <button onClick={handleNext} className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-[#f1c100] flex items-center justify-center hover:bg-yellow-300 active:scale-95 transition-all shadow-[0_0_30px_rgba(241,193,0,0.4)] text-black touch-manipulation">
-          <span className="material-symbols-outlined text-[28px] md:text-[36px]" style={{ fontVariationSettings: "'FILL' 1" }}>thumb_up</span>
-        </button>
+      <div className="flex items-center justify-center gap-2.5 px-4 pb-28 pt-6 md:gap-3 md:pb-12">
+        <Button size="lg" icon="close" onClick={handleNext} disabled={!currentMovie}>
+          Skip
+        </Button>
+        <Button
+          size="lg"
+          icon="bookmark_add"
+          aria-label="Save to watchlist and show next"
+          loading={isSaving}
+          onClick={handleSave}
+          disabled={isSaving || !currentMovie}
+        >
+          Save
+        </Button>
+        <Button variant="primary" size="lg" icon="thumb_up" iconFilled onClick={handleNext} disabled={!currentMovie}>
+          Like
+        </Button>
       </div>
     </main>
   );

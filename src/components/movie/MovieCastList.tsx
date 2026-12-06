@@ -1,6 +1,9 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
+import { pressable } from "@/lib/pressable";
 import { ImageWithLoader } from "@/components/common/ImageWithLoader";
+import { Icon, IconButton, SectionHeading, Skeleton } from "@/components/ui";
 
 export type CastMember = {
   id: number;
@@ -13,61 +16,101 @@ interface MovieCastListProps {
   isLoading: boolean;
   cast?: CastMember[];
   onSelectActor?: (actorId: number) => void;
+  title?: string;
 }
 
-export function MovieCastList({ isLoading, cast, onSelectActor }: MovieCastListProps) {
+/** Horizontal cast rail shared by movie and series modals. */
+export function MovieCastList({ isLoading, cast, onSelectActor, title = "Cast" }: MovieCastListProps) {
+  const railRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+
+  const updateEdges = useCallback(() => {
+    const el = railRef.current;
+    if (!el) return;
+    setEdges({
+      start: el.scrollLeft <= 4,
+      end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    updateEdges();
+    const el = railRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(updateEdges);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [updateEdges, cast, isLoading]);
+
+  const scrollByPage = (dir: 1 | -1) => {
+    const el = railRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+
+  if (!isLoading && !cast?.length) return null;
+  const canScroll = !edges.start || !edges.end;
   return (
-    <div className="space-y-4">
-      <h3 className="font-headline-md text-xl text-white">Top Cast</h3>
-      {isLoading ? (
-        <div className="flex gap-4 overflow-x-auto pb-2 hide-scrollbar">
-          {[1, 2, 3, 4, 5].map((index) => (
-            <div key={index} className="flex shrink-0 flex-col items-center gap-2">
-              <div className="h-16 w-16 animate-pulse rounded-full bg-white/10" />
-              <div className="h-2 w-20 animate-pulse rounded bg-white/10" />
-              <div className="h-2 w-14 animate-pulse rounded bg-white/10" />
+    <section className="space-y-4">
+      <SectionHeading
+        title={title}
+        size="sm"
+        as="h3"
+        count={cast?.length || undefined}
+        action={
+          canScroll ? (
+            <div className="hidden items-center gap-2 md:flex">
+              <IconButton icon="chevron_left" label="Previous cast members" size="sm" variant="glass" disabled={edges.start} onClick={() => scrollByPage(-1)} />
+              <IconButton icon="chevron_right" label="More cast members" size="sm" variant="glass" disabled={edges.end} onClick={() => scrollByPage(1)} />
             </div>
-          ))}
-        </div>
-      ) : cast?.length ? (
-        <div className="flex gap-4 overflow-x-auto pb-2 hide-scrollbar">
-          {cast.map((actor) => (
-            <div
-              key={actor.id}
-              onClick={() => onSelectActor && onSelectActor(actor.id)}
-              className={`group flex shrink-0 flex-col items-center gap-2 ${
-                onSelectActor ? "cursor-pointer" : ""
-              }`}
-              title={onSelectActor ? `View ${actor.name}` : undefined}
-            >
-              <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-transparent transition-all duration-200 group-hover:border-primary-container group-hover:scale-105 shadow-md">
-                {actor.profile_path ? (
-                  <ImageWithLoader
-                    src={`https://image.tmdb.org/t/p/w185${actor.profile_path}`}
-                    alt={actor.name}
-                    className="h-full w-full object-cover"
-                    loaderSize={24}
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-zinc-800 text-zinc-500">
-                    <span className="material-symbols-outlined">person</span>
-                  </div>
-                )}
+          ) : null
+        }
+      />
+      <div
+        ref={railRef}
+        onScroll={updateEdges}
+        className="-mx-5 flex snap-x scroll-px-5 md:scroll-px-1 -mt-2 gap-4 overflow-x-auto px-5 pb-1 pt-2 hide-scrollbar md:-mx-1 md:px-1">
+        {isLoading
+          ? Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex w-[88px] shrink-0 flex-col gap-2">
+                <Skeleton className="aspect-square w-full rounded-full" />
+                <Skeleton className="h-3 w-4/5" />
+                <Skeleton className="h-3 w-3/5" />
               </div>
-              <div className="text-center">
-                <p className="w-20 truncate text-[11px] font-semibold text-white group-hover:text-primary-container transition-colors">
-                  {actor.name}
-                </p>
-                <p className="w-20 truncate text-[10px] text-zinc-500">
-                  {actor.character}
-                </p>
+            ))
+          : cast!.map((actor) => (
+              <div
+                key={actor.id}
+                {...(onSelectActor
+                  ? pressable(
+                      () => onSelectActor(actor.id),
+                      `${actor.name}${actor.character ? ` as ${actor.character}` : ""}`
+                    )
+                  : {})}
+                className={`group flex w-[88px] shrink-0 snap-start flex-col gap-2 rounded-xl ${onSelectActor ? "cursor-pointer" : ""}`}
+              >
+                <div className="aspect-square w-full overflow-hidden rounded-full bg-surface-container-high ring-1 ring-white/10 transition duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:ring-2 group-hover:ring-primary-container/70">
+                  {actor.profile_path ? (
+                    <ImageWithLoader
+                      src={`https://image.tmdb.org/t/p/w185${actor.profile_path}`}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-zinc-400">
+                      <Icon name="person" size={28} />
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-white transition-colors group-hover:text-primary-container">
+                    {actor.name}
+                  </p>
+                  {actor.character ? <p className="truncate text-xs text-zinc-400">{actor.character}</p> : null}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-zinc-500">No cast information available.</p>
-      )}
-    </div>
+            ))}
+      </div>
+    </section>
   );
 }

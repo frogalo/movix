@@ -14,11 +14,17 @@ export default auth((request) => {
   // 1. Rate Limiting for API routes
   if (pathname.startsWith("/api")) {
     const ip = getClientIp(request);
-    const rateLimit = checkRateLimit(ip, isAuthenticated, {
-      windowMs: 60 * 1000,
-      guestMax: 50, // 50 requests per minute for guests
-      authMax: 200, // 200 requests per minute for logged-in users
-    });
+    // Credential/sign-in endpoints get a much tighter bucket to blunt brute force
+    // and sign-up spam; session polling (/api/auth/session) stays on the normal bucket.
+    const isAuthWrite =
+      request.method === "POST" && pathname.startsWith("/api/auth/");
+    const rateLimit = isAuthWrite
+      ? checkRateLimit(`authwrite:${ip}`, false, { windowMs: 10 * 60 * 1000, guestMax: 20 })
+      : checkRateLimit(ip, isAuthenticated, {
+          windowMs: 60 * 1000,
+          guestMax: 50, // 50 requests per minute for guests
+          authMax: 200, // 200 requests per minute for logged-in users
+        });
 
     if (!rateLimit.success) {
       const retryAfter = Math.max(1, rateLimit.reset - Math.ceil(Date.now() / 1000));
@@ -56,6 +62,9 @@ export default auth((request) => {
 });
 
 export const config = {
+  // auth.ts imports Prisma/pg, which cannot run on the edge runtime. Node runtime
+  // also keeps the in-memory rate-limit map as one process-wide store.
+  runtime: "nodejs",
   matcher: [
     "/login",
     "/profile",

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
 import { resendVerificationAction } from "@/app/login/actions";
+import { Button, Icon, IconButton } from "@/components/ui";
 
 interface EmailVerificationBannerProps {
   userId: string;
@@ -40,41 +41,30 @@ export function EmailVerificationBanner({
   };
 
   return (
-    <div className="relative z-50 w-full bg-zinc-950 border-b border-yellow-500/20 px-4 py-3 md:ml-64 md:w-[calc(100%-16rem)] mt-16 md:mt-0">
-      <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="text-lg">⚠️</span>
-          <p className="text-xs md:text-sm text-zinc-300 font-medium text-center sm:text-left">
-            Your email <span className="text-[#ffedc3] font-semibold">{email}</span> is not verified. Please verify your account to unlock all features.
-          </p>
-        </div>
+    <div
+      role="region"
+      aria-label="Email verification"
+      className="relative z-50 mt-16 w-full border-b border-primary-container/15 bg-primary-container/[0.06] px-4 py-3 md:ml-64 md:mt-0 md:w-[calc(100%-16rem)] md:px-10"
+    >
+      <div className="mx-auto flex max-w-[1600px] flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+        <p className="flex items-center gap-2.5 text-sm text-zinc-200">
+          <Icon name="mark_email_unread" size={20} className="shrink-0 text-primary-container" />
+          <span>
+            Verify <span className="font-medium text-white">{email}</span> to unlock every feature.
+          </span>
+        </p>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {message ? (
-            <span
-              className={`text-xs font-semibold ${
-                message.type === "success" ? "text-emerald-400" : "text-rose-400"
-              }`}
-            >
+            <span role="status" className={`text-[13px] font-medium ${message.type === "success" ? "text-success" : "text-error"}`}>
               {message.text}
             </span>
           ) : (
-            <button
-              onClick={handleResend}
-              disabled={isPending}
-              className="rounded-full bg-yellow-400 px-4 py-1.5 text-xs font-bold text-[#241a00] transition hover:bg-yellow-300 disabled:opacity-50"
-            >
-              {isPending ? "Sending..." : "Resend Email"}
-            </button>
+            <Button size="sm" variant="primary" onClick={handleResend} loading={isPending}>
+              Resend email
+            </Button>
           )}
-
-          <button
-            onClick={() => setIsDismissed(true)}
-            className="text-zinc-400 hover:text-white transition p-1"
-            aria-label="Dismiss"
-          >
-            <span className="material-symbols-outlined text-sm block">close</span>
-          </button>
+          <IconButton icon="close" label="Dismiss" size="sm" variant="ghost" onClick={() => setIsDismissed(true)} />
         </div>
       </div>
     </div>

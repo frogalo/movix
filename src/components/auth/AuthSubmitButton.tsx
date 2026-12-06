@@ -1,21 +1,19 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { Button } from "@/components/ui";
 
 type AuthSubmitButtonProps = {
   label: string;
+  disabled?: boolean;
 };
 
-export function AuthSubmitButton({ label }: AuthSubmitButtonProps) {
+export function AuthSubmitButton({ label, disabled = false }: AuthSubmitButtonProps) {
   const { pending } = useFormStatus();
 
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="w-full rounded-2xl bg-yellow-400 px-4 py-3 font-semibold text-[#241a00] transition hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-70"
-    >
-      {pending ? "Working..." : label}
-    </button>
+    <Button type="submit" variant="primary" size="lg" block loading={pending} disabled={disabled}>
+      {label}
+    </Button>
   );
 }

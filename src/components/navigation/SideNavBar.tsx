@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { Wordmark } from "./Wordmark";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Clapperboard, Star, Library, Users, User } from "lucide-react";
+import { Icon } from "@/components/ui";
 
 export function SideNavBar() {
   const pathname = usePathname();
@@ -16,39 +17,34 @@ export function SideNavBar() {
       ? (pathname === "/" || pathname === "/trending")
       : (path === "/" ? pathname === path : pathname.startsWith(path));
 
-  const baseLinkStyle = "flex items-center gap-4 px-4 py-3 hover:bg-white/5 hover:backdrop-blur-md hover:translate-x-1 transition-all duration-200 rounded-lg";
-  const activeLinkStyle = "bg-yellow-400/10 text-yellow-400 rounded-lg";
-  const inactiveLinkStyle = "text-zinc-500 hover:text-zinc-200";
+  const baseLinkStyle = "flex h-11 items-center gap-3.5 rounded-xl px-3.5 text-[15px] transition-colors duration-200";
+  const activeLinkStyle = "bg-primary-container/10 text-primary-container font-semibold";
+  const inactiveLinkStyle = "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100";
 
   return (
-    <aside className="hidden md:flex flex-col h-full py-8 space-y-8 bg-zinc-900/80 backdrop-blur-2xl w-64 border-r border-white/5 shadow-2xl fixed left-0 top-0 z-40">
-      <div className="px-6 pb-8 border-b border-white/10">
-        <Link 
-          href={landingHref} 
-          className="text-3xl font-black italic tracking-tighter text-yellow-400 drop-shadow-[0_0_8px_rgba(255,204,0,0.5)] font-['Space_Grotesk'] hover:opacity-80 transition-opacity block"
-        >
-          movix
-        </Link>
+    <aside className="hidden md:flex fixed left-0 top-0 z-40 h-full w-64 flex-col gap-4 border-r border-white/[0.06] bg-surface-container-lowest/90 py-8 backdrop-blur-2xl">
+      <div className="px-7 pb-6">
+        <Wordmark href={landingHref} loop className="text-[32px] leading-none" />
       </div>
-      <nav className="flex-1 px-4 space-y-2 font-['Space_Grotesk'] font-medium">
-        <Link href={homeHref} className={`${baseLinkStyle} ${isActive(homeHref) ? activeLinkStyle : inactiveLinkStyle}`}>
-          <Clapperboard className="w-5 h-5" />
+      <nav aria-label="Primary" className="flex-1 space-y-1 px-4 font-display">
+        <Link href={homeHref} aria-current={isActive(homeHref) ? "page" : undefined} className={`${baseLinkStyle} ${isActive(homeHref) ? activeLinkStyle : inactiveLinkStyle}`}>
+          <Icon name="movie" size={22} />
           Home
         </Link>
-        <Link href="/top-rated" className={`${baseLinkStyle} ${isActive('/top-rated') ? activeLinkStyle : inactiveLinkStyle}`}>
-          <Star className="w-5 h-5" />
+        <Link href="/top-rated" aria-current={isActive('/top-rated') ? "page" : undefined} className={`${baseLinkStyle} ${isActive('/top-rated') ? activeLinkStyle : inactiveLinkStyle}`}>
+          <Icon name="star" size={22} />
           Top Rated
         </Link>
-        <Link href="/library" className={`${baseLinkStyle} ${isActive('/library') ? activeLinkStyle : inactiveLinkStyle}`}>
-          <Library className="w-5 h-5" />
+        <Link href="/library" aria-current={isActive('/library') ? "page" : undefined} className={`${baseLinkStyle} ${isActive('/library') ? activeLinkStyle : inactiveLinkStyle}`}>
+          <Icon name="video_library" size={22} />
           Library
         </Link>
-        <Link href="/social" className={`${baseLinkStyle} ${isActive('/social') ? activeLinkStyle : inactiveLinkStyle}`}>
-          <Users className="w-5 h-5" />
+        <Link href="/social" aria-current={isActive('/social') ? "page" : undefined} className={`${baseLinkStyle} ${isActive('/social') ? activeLinkStyle : inactiveLinkStyle}`}>
+          <Icon name="group" size={22} />
           Social
         </Link>
-        <Link href="/profile" className={`${baseLinkStyle} ${isActive('/profile') ? activeLinkStyle : inactiveLinkStyle}`}>
-          <User className="w-5 h-5" />
+        <Link href="/profile" aria-current={isActive('/profile') ? "page" : undefined} className={`${baseLinkStyle} ${isActive('/profile') ? activeLinkStyle : inactiveLinkStyle}`}>
+          <Icon name="person" size={22} />
           Profile
         </Link>
       </nav>

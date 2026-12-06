@@ -83,24 +83,20 @@ export function checkRateLimit(
 }
 
 /**
- * Helper to extract client IP from Next.js / Proxy headers
+ * Extract the client IP. The app sits behind Cloudflare, which sets
+ * CF-Connecting-IP and overwrites any client-supplied value, so it is trusted
+ * first. X-Forwarded-For is client-controllable (a bot can rotate it to dodge
+ * the limiter), so it is only a fallback for local/non-Cloudflare traffic.
  */
 export function getClientIp(req: Request): string {
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    // First IP in list is the client IP
-    return forwardedFor.split(",")[0].trim();
-  }
+  const cfConnectingIp = req.headers.get("cf-connecting-ip");
+  if (cfConnectingIp) return cfConnectingIp.trim();
 
   const realIp = req.headers.get("x-real-ip");
-  if (realIp) {
-    return realIp.trim();
-  }
+  if (realIp) return realIp.trim();
 
-  const cfConnectingIp = req.headers.get("cf-connecting-ip");
-  if (cfConnectingIp) {
-    return cfConnectingIp.trim();
-  }
+  const forwardedFor = req.headers.get("x-forwarded-for");
+  if (forwardedFor) return forwardedFor.split(",")[0].trim();
 
   return "127.0.0.1";
 }

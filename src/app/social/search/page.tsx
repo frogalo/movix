@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Search, UserSearch, Users } from "lucide-react";
+import { ButtonLink, EmptyState, Icon, Input, Surface } from "@/components/ui";
+import { PageContainer, PageHeader } from "@/components/ui/PageShell";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { FollowButton } from "@/components/social/FollowButton";
 
@@ -45,81 +46,91 @@ export default function SocialSearchPage() {
   };
 
   return (
-    <main className="relative min-h-screen w-full overflow-y-auto pb-24 md:ml-64 md:w-[calc(100%-16rem)] md:pb-12">
-      <section className="relative overflow-hidden px-6 pb-8 pt-24 md:px-12 md:pt-16">
-        <div className="absolute inset-0 z-0 opacity-15 pointer-events-none">
-          <div className="absolute right-0 top-0 h-[400px] w-[400px] rounded-full bg-[#571bc1] blur-[120px]" />
-          <div className="absolute bottom-0 left-1/2 h-[300px] w-[300px] rounded-full bg-[#00daf3] blur-[100px]" />
-        </div>
-        <div className="relative z-10 mx-auto max-w-3xl">
-          <div className="mb-8">
-            <h1 className="text-3xl md:text-4xl font-black text-white font-['Space_Grotesk'] mb-2">
-              Find Friends
-            </h1>
-            <p className="text-zinc-400 text-sm">Search for other Movix users to follow their watching activity.</p>
-          </div>
+    <main className="relative min-h-screen w-full md:ml-64 md:w-[calc(100%-16rem)]">
+      <PageContainer className="max-w-3xl">
+        <PageHeader
+          title="Find friends"
+          description="Search for other movix members and follow what they watch."
+          actions={
+            <ButtonLink href="/social" variant="ghost" icon="arrow_back">
+              Social
+            </ButtonLink>
+          }
+        />
 
-          <div className="relative mb-8">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 w-5 h-5" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => handleSearch(e.target.value)}
-              placeholder="Search by name..."
-              className="w-full rounded-2xl bg-white/5 border border-white/10 pl-12 pr-4 py-4 text-white placeholder-zinc-500 outline-none focus:border-yellow-400/40 focus:bg-white/8 transition text-sm"
-              
+        <div className="relative mb-8">
+          <Icon
+            name="search"
+            size={20}
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="Search by name"
+            aria-label="Search members by name"
+            autoFocus
+            className="pl-12 pr-12"
+          />
+          {loading && (
+            <span
+              aria-hidden
+              className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-white/20 border-t-primary-container"
             />
-            {loading && (
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-white/20 border-t-yellow-400 rounded-full animate-spin" />
-            )}
-          </div>
-
-          {searched && users.length === 0 && !loading && (
-            <div className="text-center py-16 text-zinc-500">
-              <UserSearch className="w-12 h-12 mx-auto mb-3 text-zinc-600" />
-              <p className="text-sm">No public users found matching &quot;{query}&quot;</p>
-            </div>
           )}
+        </div>
 
-          {!searched && !loading && (
-            <div className="text-center py-16 text-zinc-600">
-              <Users className="w-12 h-12 mx-auto mb-3 text-zinc-600" />
-              <p className="text-sm">Start typing to find other members</p>
-            </div>
-          )}
+        {searched && users.length === 0 && !loading && (
+          <EmptyState
+            icon="person_search"
+            title="No members found"
+            body={`Nobody public matches “${query}”. Check the spelling or try a shorter name.`}
+          />
+        )}
 
-          <div className="space-y-3">
-            {users.map((user) => (
-              <div
-                key={user.id}
-                className="flex items-center gap-4 p-4 rounded-2xl glass-panel border border-white/5 hover:border-yellow-400/20 hover:bg-white/5 transition-all group"
-              >
-                <Link href={`/users/${user.id}`} className="flex items-center gap-4 flex-1 min-w-0">
+        {!searched && !loading && (
+          <EmptyState
+            icon="group"
+            title="Search for members"
+            body="Type at least two letters of a name to start."
+          />
+        )}
+
+        <ul className="space-y-2">
+          {users.map((user) => (
+            <li key={user.id}>
+              <Surface className="group flex items-center gap-4 p-3 pr-4 transition-colors hover:border-white/15 hover:bg-surface-container/70">
+                <Link
+                  href={`/users/${user.id}`}
+                  className="flex min-w-0 flex-1 items-center gap-4 rounded-xl"
+                >
                   <UserAvatar
                     image={user.image}
                     name={user.name}
                     sizeClassName="w-12 h-12"
                     textClassName="text-sm"
                   />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-white group-hover:text-yellow-400 transition-colors truncate">
-                      {user.name ?? "Movix Member"}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-white transition-colors group-hover:text-primary-fixed">
+                      {user.name ?? "movix member"}
                     </p>
-                    <p className="text-xs text-zinc-500 mt-0.5">
-                      {user._count.ratings} movies · {user._count.tvShows} shows
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      {user._count.ratings} movies · {user._count.tvShows} series
                     </p>
                   </div>
                 </Link>
 
                 <FollowButton
+                  size="sm"
                   targetUserId={user.id}
                   initialIsFollowing={user.isFollowing}
                 />
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+              </Surface>
+            </li>
+          ))}
+        </ul>
+      </PageContainer>
     </main>
   );
 }

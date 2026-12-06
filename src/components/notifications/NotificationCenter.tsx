@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { ImageWithLoader } from "@/components/common/ImageWithLoader";
+import { Icon, IconButton } from "@/components/ui";
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w200";
 
@@ -83,8 +84,15 @@ export function NotificationCenter() {
         setOpen(false);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   const handleToggle = () => {
@@ -95,132 +103,142 @@ export function NotificationCenter() {
     setOpen((prev) => !prev);
   };
 
+  const kind = (item: NotificationItem) =>
+    item.type === "follow"
+      ? { icon: "person_add", label: "New follower" }
+      : item.type === "tv_premiere"
+        ? { icon: "live_tv", label: "New episode" }
+        : { icon: "movie", label: "Now out" };
+
   return (
     <div className="relative" ref={dropdownRef}>
-      {/* Bell Button with Unread Badge */}
       <button
         type="button"
         onClick={handleToggle}
-        className="relative p-1.5 rounded-full hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
-        title="Notifications"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        aria-expanded={open}
+        aria-haspopup="dialog"
       >
-        <span className="material-symbols-outlined text-[22px]">notifications</span>
+        <Icon name="notifications" size={22} filled={open} />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-yellow-400 text-black text-[10px] font-black flex items-center justify-center shadow-[0_0_10px_rgba(255,204,0,0.6)] animate-pulse">
+          <span
+            aria-hidden
+            className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-container px-1 text-[11px] font-bold leading-none text-on-primary-fixed ring-2 ring-surface-container-low"
+          >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
-      {/* Popover Dropdown */}
       {open && (
-        <div className="absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl border border-white/10 bg-zinc-950 shadow-2xl p-4 z-[100] space-y-3">
-          <div className="flex items-center justify-between border-b border-white/10 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-yellow-400 text-xl">notifications</span>
-              <h3 className="font-bold text-white text-sm">Notifications</h3>
-            </div>
-            <button
-              type="button"
+        <div
+          role="dialog"
+          aria-labelledby="notifications-heading"
+          className="fixed inset-x-4 top-[calc(env(safe-area-inset-top,0px)+4.5rem)] z-[100] overflow-hidden rounded-2xl border border-white/[0.08] bg-surface-container-high shadow-[0_24px_60px_-16px_rgba(0,0,0,0.8)] animate-fade-in md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-3 md:w-[380px]"
+        >
+          <div className="flex items-center justify-between border-b border-white/[0.07] py-2 pl-4 pr-2">
+            <h3 id="notifications-heading" className="font-display text-base font-semibold text-white">
+              Notifications
+            </h3>
+            <IconButton
+              icon="refresh"
+              label="Refresh notifications"
+              variant="ghost"
+              size="sm"
               onClick={fetchNotifications}
-              className="text-xs text-zinc-400 hover:text-white flex items-center gap-1 transition"
-            >
-              <span className={`material-symbols-outlined text-[14px] ${loading ? "animate-spin" : ""}`}>
-                refresh
-              </span>
-            </button>
+              disabled={loading}
+              className={loading ? "[&>span]:animate-spin" : undefined}
+            />
           </div>
 
-          {/* Notifications List */}
-          <div className="max-h-96 overflow-y-auto space-y-2.5 pr-1 hide-scrollbar">
+          <div className="max-h-[min(28rem,70vh)] overflow-y-auto p-1.5">
+            {notifications.length === 0 && loading ? (
+              <div className="space-y-1 p-1" role="status" aria-label="Loading notifications">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex gap-3 p-2">
+                    <div className="h-14 w-10 animate-pulse rounded-lg bg-white/[0.06]" />
+                    <div className="flex-1 space-y-2 pt-1">
+                      <div className="h-3 w-1/3 animate-pulse rounded bg-white/[0.06]" />
+                      <div className="h-3.5 w-2/3 animate-pulse rounded bg-white/[0.06]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
             {notifications.length === 0 && !loading && (
-              <div className="text-center py-8 text-zinc-500">
-                <span className="material-symbols-outlined text-4xl mb-2 block opacity-40">notifications_off</span>
-                <p className="text-xs font-semibold text-zinc-400">No notifications</p>
-                <p className="text-[11px] text-zinc-600 mt-0.5">Follow members or track shows to receive updates.</p>
+              <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+                <Icon name="notifications_off" size={32} className="text-zinc-400" />
+                <p className="font-display text-[15px] font-semibold text-white">You&apos;re all caught up</p>
+                <p className="text-[13px] leading-relaxed text-zinc-400">
+                  Follow people or track series to hear about new episodes and followers.
+                </p>
               </div>
             )}
 
-            {notifications.map((item) => (
-              <Link
-                key={item.id}
-                href={item.link}
-                onClick={() => setOpen(false)}
-                className="flex items-stretch overflow-hidden rounded-xl border border-white/5 hover:border-yellow-400/20 hover:bg-white/5 transition group"
-              >
-                {/* Left Thumbnail (Avatar or Media Cover) - Spans flush top to bottom */}
-                <div className="w-14 shrink-0 relative self-stretch bg-zinc-900 border-r border-white/5 overflow-hidden flex items-center justify-center">
-                  {item.type === "follow" && item.user ? (
-                    <UserAvatar
-                      image={item.user.image}
-                      name={item.user.name}
-                      sizeClassName="w-full h-full rounded-none"
-                      textClassName="text-[12px]"
-                      className="rounded-none w-full h-full object-cover"
-                    />
-                  ) : item.media?.posterPath ? (
-                    <ImageWithLoader
-                      src={TMDB_IMAGE_BASE + item.media.posterPath}
-                      alt={item.media.title}
-                      className="w-full h-full object-cover"
-                      wrapperClassName="w-full h-full"
-                      loaderSize={8}
-                    />
-                  ) : (
-                    <span className="material-symbols-outlined text-zinc-500 text-lg">
-                      {item.type === "follow" ? "person_add" : item.type === "tv_premiere" ? "live_tv" : "movie"}
-                    </span>
-                  )}
-                </div>
-
-                {/* Content */}
-                <div className="flex-1 p-2.5 min-w-0 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-wider ${
-                          item.type === "follow"
-                            ? "text-yellow-400"
-                            : item.type === "tv_premiere"
-                            ? "text-teal-400"
-                            : "text-purple-400"
-                        }`}
-                      >
-                        {item.title}
-                      </span>
-                      <span className="text-[10px] font-medium text-zinc-500 font-mono">
-                        {timeAgo(item.timestamp)}
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-white group-hover:text-yellow-300 transition-colors leading-snug">
-                      {item.type === "follow" ? (
-                        <span>
-                          <strong className="text-yellow-400 font-semibold">{item.user?.name ?? "A member"}</strong> started following you
-                        </span>
-                      ) : item.type === "tv_premiere" ? (
-                        <span>
-                          <strong className="text-white font-semibold">{item.media?.title}</strong>
-                        </span>
-                      ) : (
-                        <span>
-                          <strong className="text-white font-semibold">{item.media?.title}</strong> premiered
-                        </span>
-                      )}
-                    </p>
-
-                    {/* Formatted Season & Episode Badge for TV Premieres */}
-                    {item.type === "tv_premiere" && item.media?.extraInfo && (
-                      <div className="mt-1.5 flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 font-mono font-extrabold text-[10px] px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                          {item.media.extraInfo}
-                        </span>
+            <ul>
+              {notifications.map((item) => {
+                const k = kind(item);
+                return (
+                  <li key={item.id}>
+                    <Link
+                      href={item.link}
+                      onClick={() => setOpen(false)}
+                      className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/[0.05]"
+                    >
+                      <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-container-highest">
+                        {item.type === "follow" && item.user ? (
+                          <UserAvatar
+                            image={item.user.image}
+                            name={item.user.name}
+                            sizeClassName="w-10 h-10"
+                            textClassName="text-[12px]"
+                          />
+                        ) : item.media?.posterPath ? (
+                          <ImageWithLoader
+                            src={TMDB_IMAGE_BASE + item.media.posterPath}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <Icon name={k.icon} size={20} className="text-zinc-400" />
+                        )}
                       </div>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            ))}
+
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                          <span className="inline-flex items-center gap-1">
+                            <Icon name={k.icon} size={14} />
+                            {k.label}
+                          </span>
+                          <time dateTime={item.timestamp} className="shrink-0 tabular-nums">
+                            {timeAgo(item.timestamp)}
+                          </time>
+                        </p>
+                        <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-zinc-200 group-hover:text-white">
+                          {item.type === "follow" ? (
+                            <>
+                              <strong className="font-semibold text-white">{item.user?.name ?? "Someone"}</strong> started
+                              following you
+                            </>
+                          ) : (
+                            <>
+                              <strong className="font-semibold text-white">{item.media?.title}</strong>
+                              {item.type === "tv_premiere" && item.media?.extraInfo ? (
+                                <span className="text-zinc-400"> · {item.media.extraInfo}</span>
+                              ) : item.type === "movie_premiere" ? (
+                                " is out now"
+                              ) : null}
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </div>
       )}

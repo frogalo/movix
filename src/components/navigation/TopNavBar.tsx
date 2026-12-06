@@ -1,26 +1,26 @@
 "use client";
 
-import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Search } from "lucide-react";
+import { IconButton } from "@/components/ui";
+import { Wordmark } from "./Wordmark";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
 export function TopNavBar() {
   const { data: session } = useSession();
   const landingHref = session?.user ? "/library" : "/";
 
   return (
-    <nav className="md:hidden bg-zinc-950/70 backdrop-blur-2xl fixed w-full top-0 z-[60] border-b border-white/10 shadow-[0_0_20px_rgba(0,0,0,0.5)] pt-[env(safe-area-inset-top,0px)] px-4">
+    <nav className="md:hidden fixed top-0 z-[60] w-full border-b border-white/[0.06] bg-surface-container-lowest/85 px-4 pt-[env(safe-area-inset-top,0px)] backdrop-blur-2xl">
       <div className="h-16 flex justify-between items-center w-full">
-        <Link href={landingHref} className="text-2xl font-black italic tracking-tighter text-yellow-400 drop-shadow-[0_0_8px_rgba(255,204,0,0.5)] font-['Space_Grotesk']">
-          movix
-        </Link>
-        <button
-          onClick={() => window.dispatchEvent(new Event('open-mobile-search'))}
-          className="w-10 h-10 flex items-center justify-center rounded-full bg-white/5 border border-white/10 text-zinc-400 active:bg-white/15 transition-colors touch-manipulation"
-          aria-label="Search"
-        >
-          <Search className="w-5 h-5" />
-        </button>
+        <Wordmark href={landingHref} className="text-[26px] leading-none" />
+        <div className="flex items-center gap-2">
+        {session?.user && (
+          <div className="w-10 h-10 flex items-center justify-center">
+            <NotificationCenter />
+          </div>
+        )}
+        <IconButton icon="search" label="Search" onClick={() => window.dispatchEvent(new Event('open-mobile-search'))} />
+        </div>
       </div>
     </nav>
   );

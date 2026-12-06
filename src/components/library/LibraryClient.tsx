@@ -1,5 +1,7 @@
 "use client";
 
+import { PageContainer, PageHeader } from "@/components/ui/PageShell";
+import { mutate, toast } from "@/lib/toast";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MovieModal } from "@/components/movie/MovieModal";
@@ -391,12 +393,12 @@ export function LibraryClient({
     setIsVotingMovie(movieId);
     try {
       if (vote === null && rating === null) {
-        await fetch(`/api/rating?movieId=${movieId}`, { method: "DELETE" });
+        await mutate(`/api/rating?movieId=${movieId}`, { method: "DELETE" });
       } else {
         const body: any = { movieId };
         if (vote !== null) body.vote = vote;
         if (rating !== null) body.rating = rating;
-        await fetch("/api/rating", {
+        await mutate("/api/rating", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
@@ -405,6 +407,7 @@ export function LibraryClient({
       handleLibraryUpdate();
     } catch (error) {
       console.error("[QUICK_VOTE] Failed to quick vote movie:", error);
+      toast("Couldn't save your rating. Try again.", "error");
     } finally {
       setIsVotingMovie(null);
     }
@@ -415,16 +418,33 @@ export function LibraryClient({
     if (isMarking === showId) return;
     setIsMarking(showId);
     try {
-      const res = await fetch("/api/tv/episodes", {
+      const episodeBody = {
+        tmdbId: ep.tmdbId,
+        showTitle: ep.showTitle,
+        seasonNumber: ep.seasonNumber,
+        episodeNumber: ep.episodeNumber,
+      };
+      const res = await mutate("/api/tv/episodes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tmdbId: ep.tmdbId,
-          showTitle: ep.showTitle,
-          seasonNumber: ep.seasonNumber,
-          episodeNumber: ep.episodeNumber,
-          isWatched: true,
-        }),
+        body: JSON.stringify({ ...episodeBody, isWatched: true }),
+      });
+      const code = `S${String(ep.seasonNumber).padStart(2, "0")}E${String(ep.episodeNumber).padStart(2, "0")}`;
+      toast(`Marked ${ep.showTitle} ${code} as watched`, "info", {
+        label: "Undo",
+        onClick: async () => {
+          try {
+            await mutate("/api/tv/episodes", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...episodeBody, isWatched: false }),
+            });
+            setFinishedShows((prev) => prev.filter((e) => e.showId !== showId));
+            handleLibraryUpdate();
+          } catch {
+            toast("Couldn't undo. Try again from the show page.", "error");
+          }
+        },
       });
       if (res.ok) {
         if (ep.isLastEpisodeOfLastSeason) {
@@ -446,6 +466,7 @@ export function LibraryClient({
       }
     } catch (e) {
       console.error(e);
+      toast("Couldn't mark that episode as watched. Try again.", "error");
     } finally {
       setIsMarking(null);
     }
@@ -470,7 +491,9 @@ export function LibraryClient({
       }}
       className="relative h-screen min-w-0 max-w-full overflow-x-hidden overflow-y-auto pb-24 md:ml-64 md:w-[calc(100%-16rem)] md:pb-12"
     >
-      <section className="mx-auto max-w-[1600px] space-y-12 px-4 pt-24 md:px-12 md:pt-12 pb-28 md:pb-24">
+      <PageContainer>
+        <PageHeader title="Library" description="What to watch next, what you've rated, and every series you follow." />
+        <div className="space-y-16">
         <WatchNextSection
           localWatchNext={localWatchNext}
           finishedShows={finishedShows}
@@ -514,7 +537,8 @@ export function LibraryClient({
           }}
           loading={isGamesLoading}
         /> */}
-      </section>
+        </div>
+      </PageContainer>
 
       {/* Movie Modal */}
       <MovieModal
