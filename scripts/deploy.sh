@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Server-side deploy for movix. Run by the movix-autodeploy systemd timer on the
-# VPS after the repo is reset to origin/main. Rebuilds the image, swaps the
+# Server-side deploy for movix. Run on the VPS by /usr/local/bin/movix-deploy
+# (triggered by .github/workflows/deploy.yml) after the repo is reset to
+# origin/main. Rebuilds the image, swaps the
 # container, and exits non-zero if the app does not come back healthy.
 set -euo pipefail
 cd "$(dirname "$0")/.."
