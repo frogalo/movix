@@ -11,33 +11,15 @@ import {
   FeedGroupedItem,
   FeedRatingItem,
   FeedEpisodeGroupItem,
+  EpisodePosition,
 } from "@/components/social/SocialFeedClient";
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w300";
 const TMDB_BACKDROP_BASE = "https://image.tmdb.org/t/p/w780";
 
-function formatDayHeader(dateStr: string): string {
-  const itemDate = new Date(dateStr);
-  const now = new Date();
-
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  const targetDate = new Date(itemDate.getFullYear(), itemDate.getMonth(), itemDate.getDate());
-
-  if (targetDate.getTime() === today.getTime()) {
-    return "Today";
-  } else if (targetDate.getTime() === yesterday.getTime()) {
-    return "Yesterday";
-  } else {
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: itemDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-    }).format(itemDate);
-  }
-}
+const FEED_SIZE = 40;
+const EPISODE_FETCH_LIMIT = 300;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function getFeedWithPosters(feed: FeedGroupedItem[], apiKey: string | undefined) {
   const movieIds = [
@@ -127,6 +109,41 @@ async function getFeedWithPosters(feed: FeedGroupedItem[], apiKey: string | unde
     );
   }
 
+  // Episode names are often missing from imported libraries. A name is only
+  // shown for single-episode entries, so only those are looked up.
+  const episodeNameMap = new Map<string, string>();
+  if (apiKey) {
+    const missingNames = new Map<string, { tmdbId: number; season: number; episode: number }>();
+    for (const item of feed) {
+      if (item.type !== "episode_group" || !item.showTmdbId) continue;
+      const first = item.episodes[0];
+      const isSingle = item.episodes.every(
+        (e) => e.seasonNumber === first.seasonNumber && e.episodeNumber === first.episodeNumber
+      );
+      if (!isSingle || item.episodes.some((e) => e.episodeName)) continue;
+      missingNames.set(`${item.showTmdbId}-${first.seasonNumber}-${first.episodeNumber}`, {
+        tmdbId: item.showTmdbId,
+        season: first.seasonNumber,
+        episode: first.episodeNumber,
+      });
+    }
+
+    await Promise.all(
+      [...missingNames].map(async ([key, ep]) => {
+        try {
+          const res = await fetch(
+            `${TMDB_BASE_URL}/tv/${ep.tmdbId}/season/${ep.season}/episode/${ep.episode}?api_key=${apiKey}`,
+            { next: { revalidate: 86400 } }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data.name) episodeNameMap.set(key, data.name as string);
+          }
+        } catch { /* ignore */ }
+      })
+    );
+  }
+
   return feed.map((item) => {
     if (item.type === "rating") {
       const info = movieMap.get(item.movieId);
@@ -140,13 +157,22 @@ async function getFeedWithPosters(feed: FeedGroupedItem[], apiKey: string | unde
 
     const key = item.showTitle.toLowerCase().trim();
     const fetchedPoster = tvPosterMap.get(key);
-    const fetchedBackdrop = tvBackdropMap.get(key);
+    const backdropPath = item.showBackdropPath?.startsWith("/")
+      ? item.showBackdropPath
+      : tvBackdropMap.get(key);
     const posterPath = item.showPosterPath || fetchedPoster;
 
     return {
       ...item,
+      episodes: item.episodes.map((e) => ({
+        ...e,
+        episodeName:
+          e.episodeName ??
+          episodeNameMap.get(`${item.showTmdbId}-${e.seasonNumber}-${e.episodeNumber}`) ??
+          null,
+      })),
       posterUrl: posterPath ? (posterPath.startsWith("http") ? posterPath : TMDB_IMAGE_BASE + posterPath) : null,
-      backdropUrl: fetchedBackdrop ? TMDB_BACKDROP_BASE + fetchedBackdrop : null,
+      backdropUrl: backdropPath ? TMDB_BACKDROP_BASE + backdropPath : null,
     };
   });
 }
@@ -161,15 +187,20 @@ export default async function SocialPage() {
 
   const follows = await prisma.follow.findMany({
     where: { followerId: currentUserId },
-    select: { followingId: true },
+    select: {
+      followingId: true,
+      following: { select: { id: true, name: true, image: true, isPrivate: true } },
+    },
+    orderBy: { createdAt: "desc" },
   });
 
   const followedUserIds = follows.map((f) => f.followingId);
+  const friends = follows.map((f) => f.following);
 
   if (followedUserIds.length === 0) {
     return (
       <main className="relative min-h-screen w-full md:ml-64 md:w-[calc(100%-16rem)]">
-        <PageContainer className="max-w-5xl">
+        <PageContainer className="max-w-3xl!">
         <PageHeader
           title="Social"
           description="Ratings and episodes from the people you follow."
@@ -223,11 +254,14 @@ export default async function SocialPage() {
         user: { select: { id: true, name: true, image: true } },
       },
       orderBy: { updatedAt: "desc" },
-      take: 30,
+      take: FEED_SIZE,
     }),
     prisma.tvEpisode.findMany({
       where: {
         isWatched: true,
+        // Undated watches (imports) have no place in a timeline, and Postgres
+        // sorts NULLs first in DESC order, so they would fill the whole page.
+        watchedAt: { not: null },
         show: {
           user: { isPrivate: false },
           userId: { in: followedUserIds },
@@ -242,13 +276,16 @@ export default async function SocialPage() {
           select: {
             title: true,
             posterPath: true,
+            backdropPath: true,
             tmdbId: true,
             user: { select: { id: true, name: true, image: true } },
           },
         },
       },
       orderBy: { watchedAt: "desc" },
-      take: 60,
+      // Episodes collapse into one entry per show, so fetch well past
+      // FEED_SIZE or a single binge crowds everything else out.
+      take: EPISODE_FETCH_LIMIT,
     }),
   ]);
 
@@ -257,9 +294,20 @@ export default async function SocialPage() {
     myRatingMapObj[r.movieId] = r.rating;
   });
 
-  const myWatchedShowKeysArr = [
-    ...new Set(myWatchedEpisodes.map((e) => e.show.title.toLowerCase().trim())),
-  ];
+  // Furthest episode I've watched per show; specials (season 0) don't count.
+  const myProgress: Record<string, EpisodePosition> = {};
+  for (const e of myWatchedEpisodes) {
+    if (e.seasonNumber === 0) continue;
+    const key = e.show.title.toLowerCase().trim();
+    const best = myProgress[key];
+    if (
+      !best ||
+      e.seasonNumber > best.seasonNumber ||
+      (e.seasonNumber === best.seasonNumber && e.episodeNumber > best.episodeNumber)
+    ) {
+      myProgress[key] = { seasonNumber: e.seasonNumber, episodeNumber: e.episodeNumber };
+    }
+  }
 
   const rawItems = [
     ...recentRatings.map((r) => ({
@@ -275,6 +323,7 @@ export default async function SocialPage() {
       user: e.show.user,
       showTitle: e.show.title,
       showPosterPath: e.show.posterPath,
+      showBackdropPath: e.show.backdropPath,
       showTmdbId: e.show.tmdbId,
       seasonNumber: e.seasonNumber,
       episodeNumber: e.episodeNumber,
@@ -283,8 +332,10 @@ export default async function SocialPage() {
     })),
   ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-  // Group episode watches for same show within 24h
+  // Merge a show's episodes watched within 24h into one entry, even when
+  // other activity happened in between.
   const feed: FeedGroupedItem[] = [];
+  const openGroups = new Map<string, FeedEpisodeGroupItem>();
 
   for (const item of rawItems) {
     if (item.kind === "rating") {
@@ -296,78 +347,49 @@ export default async function SocialPage() {
         vote: item.vote,
         timestamp: item.timestamp,
       });
+      continue;
+    }
+
+    const showKey = item.showTitle.toLowerCase().trim();
+    const episode = {
+      seasonNumber: item.seasonNumber,
+      episodeNumber: item.episodeNumber,
+      episodeName: item.episodeName,
+      timestamp: item.timestamp,
+      user: item.user,
+    };
+    const open = openGroups.get(showKey);
+
+    if (
+      open &&
+      new Date(open.latestTimestamp).getTime() - new Date(item.timestamp).getTime() <= DAY_MS
+    ) {
+      open.episodes.push(episode);
+      if (!open.users.some((u) => u.id === item.user.id)) open.users.push(item.user);
+      open.showPosterPath ??= item.showPosterPath;
+      open.showBackdropPath ??= item.showBackdropPath;
+      open.showTmdbId ??= item.showTmdbId;
     } else {
-      const last = feed[feed.length - 1];
-
-      const isSameShow =
-        last &&
-        last.type === "episode_group" &&
-        last.showTitle.toLowerCase().trim() === item.showTitle.toLowerCase().trim();
-
-      const isWithin24Hours =
-        last &&
-        last.type === "episode_group" &&
-        Math.abs(new Date(last.latestTimestamp).getTime() - new Date(item.timestamp).getTime()) <=
-          24 * 60 * 60 * 1000;
-
-      if (isSameShow && isWithin24Hours) {
-        last.episodes.push({
-          seasonNumber: item.seasonNumber,
-          episodeNumber: item.episodeNumber,
-          episodeName: item.episodeName,
-          timestamp: item.timestamp,
-          user: item.user,
-        });
-
-        if (!last.users.some((u) => u.id === item.user.id)) {
-          last.users.push(item.user);
-        }
-
-        if (!last.showPosterPath && item.showPosterPath) {
-          last.showPosterPath = item.showPosterPath;
-        }
-      } else {
-        feed.push({
-          type: "episode_group",
-          showTitle: item.showTitle,
-          showPosterPath: item.showPosterPath,
-          showTmdbId: item.showTmdbId,
-          users: [item.user],
-          episodes: [
-            {
-              seasonNumber: item.seasonNumber,
-              episodeNumber: item.episodeNumber,
-              episodeName: item.episodeName,
-              timestamp: item.timestamp,
-              user: item.user,
-            },
-          ],
-          latestTimestamp: item.timestamp,
-        });
-      }
+      const group: FeedEpisodeGroupItem = {
+        type: "episode_group",
+        showTitle: item.showTitle,
+        showPosterPath: item.showPosterPath,
+        showBackdropPath: item.showBackdropPath,
+        showTmdbId: item.showTmdbId,
+        users: [item.user],
+        episodes: [episode],
+        latestTimestamp: item.timestamp,
+      };
+      feed.push(group);
+      openGroups.set(showKey, group);
     }
   }
 
-  const feedWithPosters = await getFeedWithPosters(feed.slice(0, 40), apiKey);
-
-  // Group items by Day Sections
-  const groupedByDay: { dayLabel: string; items: typeof feedWithPosters }[] = [];
-
-  for (const item of feedWithPosters) {
-    const timestamp = item.type === "rating" ? item.timestamp : item.latestTimestamp;
-    const dayLabel = formatDayHeader(timestamp);
-
-    const existingGroup = groupedByDay.find((g) => g.dayLabel === dayLabel);
-    if (existingGroup) {
-      existingGroup.items.push(item);
-    } else {
-      groupedByDay.push({ dayLabel, items: [item] });
-    }
-  }
+  const feedWithPosters = await getFeedWithPosters(feed.slice(0, FEED_SIZE), apiKey);
 
   return (
     <main className="relative min-h-screen w-full md:ml-64 md:w-[calc(100%-16rem)]">
-      <PageContainer className="max-w-5xl">
+      <PageContainer>
         <PageHeader
           title="Social"
           description="Ratings and episodes from the people you follow."
@@ -385,9 +407,11 @@ export default async function SocialPage() {
           />
         ) : (
           <SocialFeedClient
-            groupedByDay={groupedByDay}
+            feed={feedWithPosters}
+            nowIso={new Date().toISOString()}
+            friends={friends}
             myRatingMapObj={myRatingMapObj}
-            myWatchedShowKeysArr={myWatchedShowKeysArr}
+            myProgress={myProgress}
           />
         )}
       </PageContainer>

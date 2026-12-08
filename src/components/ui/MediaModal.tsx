@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useModalDialog } from "@/components/common/useModalDialog";
@@ -11,6 +11,8 @@ import { Skeleton, insetSurfaceClasses } from "./Surface";
 import { cx } from "./cx";
 
 const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
+/** Matches the floating close button: 16px inset + 40px button + 16px. */
+const STICKY_BAR_HEIGHT = 72;
 
 /**
  * The single detail-modal shell for movies, series, people and games.
@@ -80,7 +82,7 @@ export function MediaModal({
                 className="pointer-events-auto"
               />
             </div>
-            <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+            <div data-modal-scroll className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
           </motion.div>
         </div>
       ) : null}
@@ -104,6 +106,7 @@ export function MediaHero({
   meta,
   chips,
   actions,
+  stickyTitle = false,
 }: {
   titleId: string;
   title: React.ReactNode;
@@ -118,9 +121,51 @@ export function MediaHero({
   /** Genre chips below the meta line. */
   chips?: React.ReactNode;
   actions?: React.ReactNode;
+  /** Pin a compact title bar to the top of the modal once the title scrolls away. */
+  stickyTitle?: boolean;
 }) {
   const metaItems = (meta ?? []).filter(Boolean);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [titleHidden, setTitleHidden] = useState(false);
+
+  useEffect(() => {
+    const el = titleRef.current;
+    const root = el?.closest("[data-modal-scroll]");
+    if (!stickyTitle || !el || !root) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        // Only when it left through the top, under where the bar will sit.
+        const above = entry.boundingClientRect.bottom < (entry.rootBounds?.top ?? 0) + STICKY_BAR_HEIGHT;
+        setTitleHidden(!entry.isIntersecting && above);
+      },
+      { root, rootMargin: `-${STICKY_BAR_HEIGHT}px 0px 0px 0px` }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [stickyTitle]);
+
   return (
+    <>
+    {stickyTitle ? (
+      // Zero-height sticky anchor: must be a direct child of the scroll area so
+      // it stays pinned for the whole scroll without shifting the layout.
+      <div aria-hidden className="pointer-events-none sticky top-0 z-20 h-0">
+        <div
+          className={cx(
+            "flex items-center border-b border-white/[0.08] bg-surface-container-low/90 pl-5 pr-[72px] backdrop-blur-xl transition-[opacity,transform] duration-200 md:pl-10",
+            titleHidden ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
+          )}
+          style={{
+            height: `calc(env(safe-area-inset-top, 0px) + ${STICKY_BAR_HEIGHT}px)`,
+            paddingTop: "env(safe-area-inset-top, 0px)",
+          }}
+        >
+          <p className="min-w-0 truncate font-display text-lg font-bold tracking-[-0.02em] text-white md:text-xl">
+            {title}
+          </p>
+        </div>
+      </div>
+    ) : null}
     <header className="relative">
       <div className="relative h-[42vw] min-h-[220px] max-h-[400px] w-full overflow-hidden bg-surface-container-lowest">
         {backdrop ? (
@@ -159,6 +204,7 @@ export function MediaHero({
         <div className="min-w-0 self-end pb-1 md:pb-0">
           {eyebrowChips ? <div className="mb-3 flex flex-wrap items-center gap-2">{eyebrowChips}</div> : null}
           <h2
+            ref={titleRef}
             id={titleId}
             className="font-display text-[26px] font-bold leading-[1.05] tracking-[-0.03em] text-white text-balance md:text-[44px]"
           >
@@ -184,6 +230,7 @@ export function MediaHero({
         ) : null}
       </div>
     </header>
+    </>
   );
 }
 

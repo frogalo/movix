@@ -27,6 +27,7 @@ export interface FeedEpisodeGroupItem {
   user?: { id: string; name: string | null; image: string | null };
   showTitle: string;
   showPosterPath: string | null;
+  showBackdropPath?: string | null;
   showTmdbId: number | null;
   episodes: EpisodeDetail[];
   latestTimestamp: string;

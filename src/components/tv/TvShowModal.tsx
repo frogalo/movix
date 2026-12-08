@@ -129,18 +129,32 @@ export function TvShowModal({
     }
   }, [isOpen]);
 
+  // On open, bring the viewer to where they are in the show: the requested
+  // episode if one was passed, otherwise the latest one they've watched.
+  // Runs once per open, so changing season by hand never scrolls.
   useEffect(() => {
-    if (isOpen && !isLoading && data && highlightEpisode && !hasScrolledToEpisode) {
-      const timer = setTimeout(() => {
-        const element = document.getElementById(`episode-card-${highlightEpisode}`);
-        if (element) {
-          element.scrollIntoView({ behavior: "smooth", block: "center" });
-          setHasScrolledToEpisode(true);
-        }
-      }, 300);
-      return () => clearTimeout(timer);
+    if (!isOpen || isLoading || !data || selectedSeason === 'auto' || hasScrolledToEpisode) return;
+
+    const latestWatched = data.season?.episodes
+      ?.filter((ep) => ep.isWatched)
+      .reduce<number | null>((max, ep) => (max === null || ep.episode_number > max ? ep.episode_number : max), null);
+    const targetEpisode = highlightEpisode ?? latestWatched;
+
+    if (!targetEpisode) {
+      setHasScrolledToEpisode(true);
+      return;
     }
-  }, [isOpen, isLoading, data, highlightEpisode, hasScrolledToEpisode]);
+
+    const timer = setTimeout(() => {
+      const element = document.getElementById(`episode-card-${targetEpisode}`);
+      if (element) {
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        element.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+        setHasScrolledToEpisode(true);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [isOpen, isLoading, data, selectedSeason, highlightEpisode, hasScrolledToEpisode]);
 
   useEffect(() => {
     if (activeShowId && isOpen) {
@@ -553,6 +567,7 @@ export function TvShowModal({
             <MediaHero
               titleId="tv-modal-title"
               title={details.name}
+              stickyTitle
               backdrop={details.backdrop_path ? `https://image.tmdb.org/t/p/w1280${details.backdrop_path}` : null}
               poster={details.poster_path ? `https://image.tmdb.org/t/p/w342${details.poster_path}` : null}
               fallbackIcon="live_tv"
