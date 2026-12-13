@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useModalDialog } from "@/components/common/useModalDialog";
 import { Icon, IconButton, buttonClasses } from "@/components/ui";
@@ -73,17 +74,23 @@ export function TrailerPlayer({
 
   const activeVideo = videos[activeIndex] ?? null;
 
-  return (
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+
+  // Portaled to <body>: rendered in place, a transformed or z-indexed ancestor
+  // could clip it or stack it underneath the detail modal it was opened from.
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 md:p-10">
+        <div className="fixed inset-0 z-[1000] flex overflow-y-auto overscroll-contain p-4 md:p-10">
           <motion.div
             aria-hidden
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-black/92 backdrop-blur-xl"
+            className="fixed inset-0 bg-black/92 backdrop-blur-xl"
             onClick={onClose}
           />
 
@@ -94,7 +101,11 @@ export function TrailerPlayer({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16, transition: { duration: 0.16, ease: "easeIn" } }}
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 flex w-full max-w-5xl flex-col gap-4"
+            // Width follows the viewport height too, so title, close button,
+            // video and tabs all fit on short/landscape screens. m-auto centres
+            // without pushing the top out of reach when it does overflow.
+            style={{ maxWidth: "min(64rem, calc((100dvh - 10rem) * 16 / 9))" }}
+            className="relative z-10 m-auto flex w-full min-w-[min(100%,280px)] flex-col gap-4"
           >
             <div className="flex items-center justify-between gap-4">
               <h2 id="trailer-title" className="min-w-0 truncate font-display text-lg font-semibold text-white md:text-xl">
@@ -154,6 +165,7 @@ export function TrailerPlayer({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

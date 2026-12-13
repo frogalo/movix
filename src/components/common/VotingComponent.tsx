@@ -44,8 +44,9 @@ export function VotingComponent({
   const [showDrawer, setShowDrawer] = useState(false);
   const [showDesktopPopover, setShowDesktopPopover] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
+  const [coords, setCoords] = useState({ top: 0, left: 0, placement: "above" as "above" | "below" });
   const containerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -61,10 +62,25 @@ export function VotingComponent({
       if (typeof window !== "undefined") {
         left = Math.max(16, Math.min(window.innerWidth - popoverWidth - 16, left));
       }
-      
+
+      // Anchor scrolled out of view (e.g. inside a modal): don't leave the
+      // popover floating over unrelated content.
+      if (rect.bottom < 0 || rect.top > window.innerHeight) {
+        setShowDesktopPopover(false);
+        return;
+      }
+
+      // Prefer above; flip below when the popover would run off the top.
+      const gap = 12;
+      const height = popoverRef.current?.offsetHeight ?? 340;
+      const fitsAbove = rect.top - gap - height >= 16;
+      const fitsBelow = rect.bottom + gap + height <= window.innerHeight - 16;
+      const placement = fitsAbove || !fitsBelow && rect.top > window.innerHeight - rect.bottom ? "above" : "below";
+
       setCoords({
-        top: rect.top - 12,
+        top: placement === "above" ? rect.top - gap : rect.bottom + gap,
         left,
+        placement,
       });
     }
   };
@@ -72,6 +88,8 @@ export function VotingComponent({
   useEffect(() => {
     if (showDesktopPopover) {
       updateCoords();
+      // Re-place once the popover has rendered and its real height is known.
+      requestAnimationFrame(updateCoords);
       window.addEventListener("scroll", updateCoords, true);
       window.addEventListener("resize", updateCoords);
     }
@@ -246,11 +264,14 @@ export function VotingComponent({
           <AnimatePresence>
             {showDesktopPopover && (
               <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                ref={popoverRef}
+                initial={{ opacity: 0, y: coords.placement === "above" ? 10 : -10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                exit={{ opacity: 0, y: coords.placement === "above" ? 10 : -10, scale: 0.95 }}
                 transition={{ duration: 0.15 }}
-                transformTemplate={({ scale, y }) => `translateY(-100%) scale(${scale || 1}) translateY(${y || '0px'})`}
+                transformTemplate={({ scale, y }) =>
+                  `${coords.placement === "above" ? "translateY(-100%) " : ""}scale(${scale || 1}) translateY(${y || "0px"})`
+                }
                 style={{
                   position: "fixed",
                   top: `${coords.top}px`,
@@ -286,7 +307,7 @@ export function VotingComponent({
                   role="dialog"
                   aria-modal="true"
                   aria-labelledby="rate-sheet-title"
-                  className="fixed bottom-0 left-0 right-0 z-[1000] md:hidden rounded-t-[28px] border-t border-white/[0.08] bg-surface-container-high px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-2xl"
+                  className="fixed bottom-0 left-0 right-0 z-[1000] max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain md:hidden rounded-t-[28px] border-t border-white/[0.08] bg-surface-container-high px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-2xl"
                 >
                   {/* Drag Handle indicator */}
                   <button
