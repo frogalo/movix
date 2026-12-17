@@ -1,8 +1,10 @@
 import { forwardRef, useId } from "react";
 import { cx } from "./cx";
 
+// 16px on mobile: iOS Safari zooms the page into any focused field whose
+// text is smaller, and stays zoomed after blur, cropping the layout.
 export const controlClasses =
-  "w-full rounded-xl border border-white/10 bg-surface-container-lowest/70 px-4 text-[15px] text-on-surface " +
+  "w-full rounded-xl border border-white/10 bg-surface-container-lowest/70 px-4 text-base text-on-surface md:text-[15px] " +
   "placeholder:text-zinc-500 transition-[border-color,box-shadow,background-color] duration-200 " +
   "hover:border-white/20 focus:border-tertiary-container/70 focus:bg-surface-container-lowest " +
   "focus:outline-none focus:ring-4 focus:ring-tertiary-container/15 " +
